@@ -81,7 +81,7 @@ with static values). Each row is a future Argo CD hook, Job or generator.
 | `oc start-build opencode-sandbox --from-dir` (skipped when the source-hash label matches) | Binary build from a local directory | BuildConfig with a git source plus a PostSync start-build Job |
 | Mint the MaaS key (`POST /maas-api/v1/api-keys`) and store `maas-demo-token` | Per-user key created through an API | PostSync Job, or External Secrets with a webhook generator |
 | `openshell profile import`, `provider create`, `sandbox create` | These are gateway gRPC objects, not Kubernetes manifests | PostSync Job running the pinned CLI with the automation client |
-| cleanup: delete the realm with `kcadm.sh` inside `keycloak-0` | Deleting the import CR does not delete the realm | PreDelete hook Job |
+| cleanup: delete the realm through the Keycloak admin REST API (public route; admin credential and token on stdin; only `openshell-demo*` realms) | Deleting the import CR does not delete the realm | PreDelete hook Job |
 
 ## Security notes
 

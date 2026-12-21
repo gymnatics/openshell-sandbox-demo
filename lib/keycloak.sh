@@ -98,34 +98,38 @@ realm_import() {
   fi
 }
 
-# realm_delete -> remove the realm with kcadm inside the Keycloak pod. Deleting the import CR does
-# NOT delete the realm. The admin credential goes to the pod through stdin, never argv.
+# realm_delete -> remove the demo realm through the Keycloak admin REST API on the public route
+# (publicly trusted cert; the pod's localhost:8443 cert is issued for the public hostname, so kcadm
+# inside the pod fails TLS, and plain HTTP is disabled). Deleting the import CR does NOT delete the
+# realm. Credentials and the token travel on stdin, never argv.
 realm_delete() {
-  local user pass script
+  local user pass token code host
+  case "$REALM" in
+    openshell-demo*) ;;
+    *) warn "refusing to delete realm '$REALM': only the demo's own realm (openshell-demo*) is ever deleted"; return 0 ;;
+  esac
   if ! secret_exists "$KEYCLOAK_NS" keycloak-initial-admin; then
     warn "Secret keycloak-initial-admin not found; delete realm $REALM by hand in the Keycloak admin console"
     return 0
   fi
+  host="$(kc_host)"
   user="$(secret_get "$KEYCLOAK_NS" keycloak-initial-admin username)"
   pass="$(secret_get "$KEYCLOAK_NS" keycloak-initial-admin password)"
-  script="KC_USER=$(sq "$user")
-KC_PASS=$(sq "$pass")
-KCADM=/opt/keycloak/bin/kcadm.sh
-CFG=/tmp/kcadm-osh-demo.config
-ok=1
-for s in http://localhost:8080 https://localhost:8443; do
-  if \$KCADM config credentials --config \$CFG --server \$s --realm master --user \"\$KC_USER\" --password \"\$KC_PASS\" >/dev/null 2>&1; then ok=0; break; fi
-done
-[ \$ok -eq 0 ] || { echo 'kcadm login failed' >&2; exit 3; }
-\$KCADM delete realms/$REALM --config \$CFG
-rc=\$?
-rm -f \$CFG
-exit \$rc
-"
-  if printf '%s' "$script" | oc exec -i -n "$KEYCLOAK_NS" "$KEYCLOAK_POD" -- sh -s >/dev/null 2>&1; then
-    log "realm $REALM deleted"
-  else
-    warn "could not delete realm $REALM with kcadm; remove it in the Keycloak admin console (never the sso realm)"
+  token="$(printf 'grant_type=password&client_id=admin-cli&username=%s&password=%s' \
+             "$(jq -rn --arg v "$user" '$v|@uri')" "$(jq -rn --arg v "$pass" '$v|@uri')" \
+           | curl -sS "https://$host/realms/master/protocol/openid-connect/token" --data @- 2>/dev/null \
+           | jq -r '.access_token // empty' 2>/dev/null || true)"
+  unset user pass
+  if [ -z "$token" ]; then
+    warn "could not get a Keycloak admin token; delete realm $REALM by hand in the admin console (never the sso realm)"
+    return 0
   fi
-  unset user pass script
+  code="$(printf 'Authorization: Bearer %s\n' "$token" \
+          | curl -sS -o /dev/null -w '%{http_code}' -X DELETE -H @- "https://$host/admin/realms/$REALM" 2>/dev/null || true)"
+  unset token
+  case "$code" in
+    204) log "realm $REALM deleted" ;;
+    404) log "realm $REALM already absent" ;;
+    *)   warn "deleting realm $REALM returned HTTP $code; remove it in the Keycloak admin console (never the sso realm)" ;;
+  esac
 }

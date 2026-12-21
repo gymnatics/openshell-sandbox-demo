@@ -351,12 +351,15 @@ mk_secret openshell-demo openshell-automation client-secret "$FAKE_AUTO"
 V1="$(b64 admin)" V2="$(b64 "$FAKE_ADMIN")" jq -n '{data: {username: env.V1, password: env.V2}}' > "$STUB_STATE/secret-keycloak_keycloak-initial-admin.json"
 touch "$STUB_STATE/realm-served"
 stub_run bash deploy.sh cleanup >"$TMP/c1.out" 2>&1; rc=$?
-if [ "$rc" -eq 0 ] && grep -q '^oc exec -i -n keycloak keycloak-0 -- sh -s' "$STUB_LOG" && grep -q 'delete realms/openshell-demo' "$STUB_STATE/exec-stdin.txt" \
-   && ! grep -q 'realms/sso' "$STUB_STATE/exec-stdin.txt"; then
-  ok "cleanup: deletes realm openshell-demo with kcadm via stdin and never touches sso"
+if [ "$rc" -eq 0 ] && grep -q -- '-X DELETE -H @- https://[^ ]*/admin/realms/openshell-demo' "$STUB_LOG" \
+   && ! grep -q 'admin/realms/sso' "$STUB_LOG" && grep -q 'password=' "$STUB_STATE/kc-token-stdin.txt" \
+   && grep -q 'Authorization: Bearer' "$STUB_STATE/kc-delete-stdin.txt"; then
+  ok "cleanup: deletes realm openshell-demo via the admin REST API (credential and token on stdin), never sso"
 else
-  bad "cleanup: deletes realm openshell-demo with kcadm via stdin and never touches sso (rc=$rc)"; cat "$TMP/c1.out"
+  bad "cleanup: deletes realm openshell-demo via the admin REST API (credential and token on stdin), never sso (rc=$rc)"; cat "$TMP/c1.out"
 fi
+grep -q "refusing to delete realm 'sso'" <<<"$(REALM=sso bash -c '. lib/common.sh; . lib/secrets.sh 2>/dev/null; . lib/keycloak.sh; realm_delete' 2>&1)" \
+  && ok "cleanup: realm_delete refuses any realm other than openshell-demo*" || bad "cleanup: realm_delete refuses any realm other than openshell-demo*"
 no_secret_in "$STUB_LOG" "$TMP/c1.out" && ok "cleanup: the Keycloak admin credential is not in argv or output" || bad "cleanup: the Keycloak admin credential is not in argv or output"
 grep -q 'delete namespace openshell-demo' "$STUB_LOG" && grep -q 'delete secret openshell-demo-realm -n keycloak' "$STUB_LOG" && ok "cleanup: deletes the namespace and the realm Secret" || bad "cleanup: deletes the namespace and the realm Secret"
 
