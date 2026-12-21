@@ -197,7 +197,7 @@ else
   bad "unknown --only is rejected before any cluster call (rc=$rc)"
 fi
 unset STUB_STRICT
-bad_lines="$(grep -vE '^[[:space:]]*(#|$)' tests/live/leftovers.txt | grep -vE '^[a-z0-9.]+ ([a-z0-9-]+|-)$' || true)"
+bad_lines="$(grep -vE '^[[:space:]]*(#|$)' tests/live/leftovers.txt | grep -vE '^[a-z0-9.]+(/[a-z0-9.-]+)? ([a-z0-9-]+|-)$' || true)"
 [ -z "$bad_lines" ] && ok "tests/live/leftovers.txt rows are KIND NAMESPACE|-" || bad "tests/live/leftovers.txt rows are KIND NAMESPACE|-"
 ! grep -qE '^[^#]*PROMPT_COMMAND' recording/term.rc && ok "term.rc leaves PROMPT_COMMAND to the kit" || bad "term.rc leaves PROMPT_COMMAND to the kit"
 
