@@ -14,6 +14,18 @@ export function dashboardUrl(): string {
   return u;
 }
 
+/** Sandbox page in the OpenShell dashboard (verified on RHOAI 3.6: tabs Details, Logs, Terminal,
+ *  Providers, Policy, Proposals, Services, Settings, Files). */
+export function sandboxUrl(name = "agent", workspace = "default"): string {
+  return dashboardUrl().replace(/\/+$/, "") + `/workspaces/${workspace}/sandboxes/${name}`;
+}
+
+/** Open a tab on the sandbox page and let it render. */
+export async function openTab(page: Page, name: string, ms = 2500): Promise<void> {
+  await page.getByRole("tab", { name, exact: true }).click();
+  await page.waitForTimeout(ms);
+}
+
 /** Highlight an element when it exists; otherwise just hold the beat (the dashboard DOM may differ). */
 export async function softHighlight(page: Page, locator: Locator, label: string, ms = 3000): Promise<void> {
   try {

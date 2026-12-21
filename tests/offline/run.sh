@@ -88,7 +88,7 @@ done
 CF=app/opencode-sandbox/Containerfile
 grep -q "^FROM registry.access.redhat.com/ubi9/ubi-minimal@$UBI_MINIMAL_DIGEST\$" "$CF" \
   && ok "Containerfile base is pinned by the digest in versions.env" || bad "Containerfile base is pinned by the digest in versions.env"
-grep -q "^ARG OPENCODE_SHA256=$OPENCODE_SHA256\$" "$CF" && grep -q "^ARG OPENCODE_VERSION=$OPENCODE_VERSION\$" "$CF" \
+grep -q "^ARG OPENCODE_SHA256=$OPENCODE_SHA256\$" "$CF" && grep -q "^ARG OPENCODE_VERSION=$OPENCODE_VERSION\$" "$CF" && grep -q "^ARG RIPGREP_SHA256=$RIPGREP_SHA256\$" "$CF" && grep -q "^ARG RIPGREP_VERSION=$RIPGREP_VERSION\$" "$CF" \
   && ok "Containerfile OpenCode pin equals versions.env" || bad "Containerfile OpenCode pin equals versions.env"
 grep -q "toolkit" NOTICE && [ "$OPENCODE_SHA256" = "$(sed -n 's/^OPENCODE_SHA256=//p' versions.env)" ] \
   && ok "NOTICE attributes the copied opencode.json" || bad "NOTICE attributes the copied opencode.json"

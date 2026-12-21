@@ -1,5 +1,5 @@
 import { test, hold } from "@gymnatics/rhoai-demo-kit/recorder";
-import { dashboardUrl, isRecording, openTerminal, run, softHighlight } from "../lib.js";
+import { isRecording, openTab, openTerminal, run, sandboxUrl, softHighlight } from "../lib.js";
 
 test.skip(!isRecording, "set DEMO_RECORD=1 to record");
 
@@ -11,9 +11,11 @@ test("act1", async ({ page, step }) => {
     await step("p1-denied-table");
     await run(page, "show-denied.sh agent", 8000);
     await step("p1-dashboard-logs");
-    await page.goto(dashboardUrl());
+    await page.goto(sandboxUrl());
+    await openTab(page, "Logs");
+    await page.getByPlaceholder("Search").fill("DENIED");
     await hold(2500);
-    await softHighlight(page, page.getByText(/denied|logs/i), "Blocked events", 5000);
+    await softHighlight(page, page.getByText("DENIED").first(), "Blocked attempts, recorded", 5000);
   } finally {
     t.stop();
   }

@@ -9,3 +9,6 @@ which is licensed under the Apache License, Version 2.0.
 
 The provider profile and policy schemas follow NVIDIA OpenShell 0.1.3 (Apache-2.0).
 The Helm install path follows the red-hat-data-services/OpenShell deploy/rhoai README (Apache-2.0).
+
+The agent image downloads ripgrep (https://github.com/BurntSushi/ripgrep, dual-licensed Unlicense/MIT) at build time;
+it is not redistributed in this repository.
