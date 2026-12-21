@@ -290,10 +290,12 @@ new_state
 h="$(bash -c '. versions.env; . lib/common.sh; SCRIPT_DIR="$1"; . lib/image.sh; image_source_hash' _ "$ROOT")"
 printf '%s' "$h" > "$STUB_STATE/image-hash"
 stub_run bash deploy.sh deploy --only image >"$TMP/i1.out" 2>&1
-! grep -q 'start-build' "$STUB_LOG" && ok "image: skipped when the source-hash label matches" || bad "image: skipped when the source-hash label matches"
+! grep -q 'start-build' "$STUB_LOG" && ok "image: skipped when the recorded source hash matches" || bad "image: skipped when the recorded source hash matches"
 new_state
 stub_run bash deploy.sh deploy --only image >"$TMP/i2.out" 2>&1
-grep -q 'start-build opencode-sandbox' "$STUB_LOG" && ok "image: built when the label differs" || bad "image: built when the label differs"
+grep -q 'start-build opencode-sandbox' "$STUB_LOG" && ! grep -q -- '--build-arg' "$STUB_LOG" && grep -q 'annotate is opencode-sandbox .*io.rhoai-demo/source-hash=' "$STUB_LOG" \
+  && ok "image: built when the hash differs (no ignored --build-arg) and the hash is recorded on the ImageStream" \
+  || bad "image: built when the hash differs (no ignored --build-arg) and the hash is recorded on the ImageStream"
 
 # ---- 11. verify ---------------------------------------------------------------------------------------------------------------
 setup_verify() {

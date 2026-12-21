@@ -6,10 +6,8 @@ FROM registry.access.redhat.com/ubi9/ubi-minimal@sha256:47b58c9be571650bbf7007cd
 # Defaults equal versions.env; deploy.sh passes them as --build-arg too.
 ARG OPENCODE_VERSION=2.4.1
 ARG OPENCODE_SHA256=9ddd18e3faf64eaeccf6a0fcbc96a5c7a14520ae5fd5b61e5be51d894f478b47
-ARG SOURCE_HASH=unset
 
-LABEL io.rhoai-demo/source-hash="${SOURCE_HASH}" \
-      io.rhoai-demo/opencode-version="${OPENCODE_VERSION}"
+LABEL io.rhoai-demo/opencode-version="${OPENCODE_VERSION}"
 
 RUN microdnf install -y --setopt=install_weak_deps=0 --nodocs python3.12 python3.12-pip curl-minimal tar gzip \
  && microdnf clean all

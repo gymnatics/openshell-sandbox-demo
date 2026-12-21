@@ -59,6 +59,10 @@ JSON
   *" logs "*"-c supervisor"*)
     [ -f "$st/ocsf-on" ] && echo 'OCSF-JSON {"class_uid":4001,"activity_name":"Open","disposition":"Blocked"}'
     exit 0 ;;
+  *" get is opencode-sandbox "*)
+    # source hash annotation recorded after a build (image-hash state file)
+    [ -f "$st/image-hash" ] && cat "$st/image-hash"
+    exit 0 ;;
   *" get istag "*)
     case "$args" in
       *jsonpath*) printf 'sha256:%s' "$(printf 'a%.0s' $(seq 1 64))" ;;

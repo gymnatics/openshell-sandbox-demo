@@ -12,10 +12,12 @@ image_source_hash() {
   } | sha256
 }
 
-# image_label_hash -> source-hash label of the current ImageStreamTag (empty when absent)
+# image_label_hash -> source hash recorded on the ImageStream after the last successful build
+# (empty when absent or when the tag is missing). Binary builds ignore --build-arg, so the hash is
+# kept as an annotation on the cluster rather than an image label.
 image_label_hash() {
-  oc get istag opencode-sandbox:latest -n "$NS" -o json 2>/dev/null \
-    | jq -r '.image.dockerImageMetadata.Config.Labels["io.rhoai-demo/source-hash"] // empty' 2>/dev/null || true
+  oc get istag opencode-sandbox:latest -n "$NS" >/dev/null 2>&1 || return 0
+  oc get is opencode-sandbox -n "$NS" -o jsonpath='{.metadata.annotations.io\.rhoai-demo/source-hash}' 2>/dev/null || true
 }
 
 # image_ref -> internal registry reference pinned by digest
@@ -35,9 +37,8 @@ image_build() {
     return 0
   fi
   log "building opencode-sandbox on the cluster"
-  oc start-build opencode-sandbox -n "$NS" --from-dir="$SCRIPT_DIR/app/opencode-sandbox" \
-    --build-arg "OPENCODE_VERSION=$OPENCODE_VERSION" \
-    --build-arg "OPENCODE_SHA256=$OPENCODE_SHA256" \
-    --build-arg "SOURCE_HASH=$want" \
-    --follow --wait
+  # OpenCode version and sha256 come from the Containerfile ARG defaults (binary builds ignore
+  # --build-arg); tests/offline/run.sh asserts they equal versions.env.
+  oc start-build opencode-sandbox -n "$NS" --from-dir="$SCRIPT_DIR/app/opencode-sandbox" --follow --wait || return 1
+  oc annotate is opencode-sandbox -n "$NS" --overwrite "io.rhoai-demo/source-hash=$want" >/dev/null
 }
