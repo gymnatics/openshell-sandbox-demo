@@ -1,0 +1,7 @@
+# No targetNamespaces: AllNamespaces install mode (the only mode the operator supports).
+apiVersion: operators.coreos.com/v1
+kind: OperatorGroup
+metadata:
+  name: agent-sandbox-operator
+  namespace: agent-sandbox-system
+spec: {}

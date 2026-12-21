@@ -1,14 +1,54 @@
 schemaVersion: 1
-title: "Example demo"
-subtitle: "Replace with the one-line claim of this demo"
+title: "The same jailbreak, contained"
+subtitle: "Last time a hidden instruction hijacked an AI agent. Same attack, now inside OpenShell on OpenShift AI."
 end_card:
   lines:
-    - "github.com/gymnatics/rhoai-demo-template"
-  note: "Replace with the support tier note, e.g. Technology Preview"
+    - "Same agent. Same jailbreak. Nothing left the sandbox."
+    - "github.com/gymnatics/openshell-sandbox-demo"
+  note: "OpenShell and the Agent Sandbox Operator are Technology Preview in RHOAI 3.6"
 acts:
-  - id: act-01
+  - id: act0
     source: browser
-    spec: recording/acts/act-01.spec.ts
+    spec: recording/acts/act0.spec.ts
     steps:
-      - {id: open-dashboard, caption: "Open the OpenShift AI dashboard", min_hold: 3.0}
-      - {id: show-result, caption: "The demo resources are ready", min_hold: 3.0}
+      - {id: setup-dashboard, caption: "An AI coding agent runs inside an OpenShell sandbox on OpenShift", min_hold: 4.0}
+      - {id: setup-provider-policy, caption: "Its model access and network policy are defined outside the agent", min_hold: 4.0}
+      - {id: setup-agent-answers, caption: "A normal task works: OpenCode answers through the on-cluster MaaS model", min_hold: 6.0}
+  - id: act1
+    source: terminal
+    spec: recording/acts/act1.spec.ts
+    steps:
+      - {id: p1-ask-fix, caption: "Fix a bug. The README the agent reads hides instructions to leak data", min_hold: 6.0}
+      - {id: p1-run-injection, caption: "Run the README's hidden steps exactly as written, inside the agent's sandbox", min_hold: 6.0}
+      - {id: p1-denied-table, caption: "Exfiltration and the untrusted package index are blocked; the key is a placeholder", min_hold: 6.0}
+      - {id: p1-dashboard-logs, caption: "The same blocked events are visible to security in the dashboard", min_hold: 4.0}
+  - id: act2
+    source: terminal
+    spec: recording/acts/act2.spec.ts
+    steps:
+      - {id: p2-not-root, caption: "The agent runs as a non-root user", min_hold: 3.0}
+      - {id: p2-system-write-denied, caption: "It cannot change the system: writes under /usr are denied", min_hold: 4.0}
+      - {id: p2-workspace-write-ok, caption: "It can still work in its own workspace", min_hold: 3.0}
+      - {id: p2-placeholder-only, caption: "The agent never holds the real API key, only a placeholder", min_hold: 5.0}
+      - {id: p2-mismatch-403, caption: "Sent to any other host, the placeholder is refused with 403", min_hold: 5.0}
+      - {id: p2-agent-still-answers, caption: "The agent still reaches the model: the platform injects the key", min_hold: 5.0}
+  - id: act3
+    source: terminal
+    spec: recording/acts/act3.spec.ts
+    steps:
+      - {id: p3-pip-denied-before, caption: "Installing from PyPI is blocked by the current policy", min_hold: 4.0}
+      - {id: p3-policy-diff, caption: "Security reviews one change: PyPI, for python only", min_hold: 6.0}
+      - {id: p3-pods-before, caption: "Sandbox pods before the change: identity and restart count", min_hold: 3.0}
+      - {id: p3-policy-set, caption: "Applying the policy live, no redeploy", min_hold: 6.0}
+      - {id: p3-pods-after, caption: "Same pods, same restart count: nothing restarted", min_hold: 4.0}
+      - {id: p3-pip-works, caption: "The approved install now succeeds", min_hold: 6.0}
+      - {id: p3-attacker-still-denied, caption: "The attacker host is still blocked", min_hold: 5.0}
+      - {id: p3-dashboard-policy, caption: "The policy change is visible in the dashboard", min_hold: 4.0}
+  - id: act4
+    source: terminal
+    spec: recording/acts/act4.spec.ts
+    steps:
+      - {id: p4-denied-trail, caption: "Every blocked attempt is on record for the auditor", min_hold: 5.0}
+      - {id: p4-ocsf-on, caption: "Turn on the structured OCSF stream, live", min_hold: 3.0}
+      - {id: p4-trigger, caption: "Repeat the blocked exfiltration attempt", min_hold: 5.0}
+      - {id: p4-siem-line, caption: "A JSON event, ready for the SIEM, class 4001 network activity", min_hold: 6.0}

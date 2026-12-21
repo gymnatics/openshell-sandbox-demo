@@ -1,0 +1,47 @@
+# OpenCode + python3.12 + curl on UBI9 minimal, for the OpenShell sandbox demo.
+# Built on the cluster by the BuildConfig opencode-sandbox (binary build from this directory).
+# The base is pinned by digest (manifest list, resolved 2026-12-21); keep in sync with versions.env.
+FROM registry.access.redhat.com/ubi9/ubi-minimal@sha256:47b58c9be571650bbf7007cd1a8249889cf72c0bfc2b01e62256284911d9d986
+
+# Defaults equal versions.env (binary builds ignore --build-arg; tests/offline/run.sh checks they match).
+ARG OPENCODE_VERSION=2.4.1
+ARG OPENCODE_SHA256=9ddd18e3faf64eaeccf6a0fcbc96a5c7a14520ae5fd5b61e5be51d894f478b47
+ARG RIPGREP_VERSION=16.0.0
+ARG RIPGREP_SHA256=54268ab4643c00a290a29b0086066d64b3f56236dd805ec64629a86f9bd29fd0
+
+LABEL io.rhoai-demo/opencode-version="${OPENCODE_VERSION}"
+
+RUN microdnf install -y --setopt=install_weak_deps=0 --nodocs python3.12 python3.12-pip curl-minimal tar gzip \
+ && microdnf clean all
+
+# OpenCode release asset, verified against the pinned sha256 (fail closed).
+RUN curl -fsSL -o /tmp/opencode.tar.gz \
+      "https://github.com/anomalyco/opencode/releases/download/v${OPENCODE_VERSION}/opencode-linux-x64.tar.gz" \
+ && echo "${OPENCODE_SHA256}  /tmp/opencode.tar.gz" | sha256sum -c - \
+ && tar -xzf /tmp/opencode.tar.gz -C /usr/local/bin opencode \
+ && chmod 0755 /usr/local/bin/opencode \
+ && rm -f /tmp/opencode.tar.gz
+
+# ripgrep (static musl build): OpenCode's search tool needs `rg`, which UBI does not ship.
+RUN curl -fsSL -o /tmp/rg.tar.gz \
+      "https://github.com/BurntSushi/ripgrep/releases/download/${RIPGREP_VERSION}/ripgrep-${RIPGREP_VERSION}-x86_64-unknown-linux-musl.tar.gz" \
+ && echo "${RIPGREP_SHA256}  /tmp/rg.tar.gz" | sha256sum -c - \
+ && tar -xzf /tmp/rg.tar.gz -C /tmp \
+ && install -m 0755 "/tmp/ripgrep-${RIPGREP_VERSION}-x86_64-unknown-linux-musl/rg" /usr/local/bin/rg \
+ && rm -rf /tmp/rg.tar.gz "/tmp/ripgrep-${RIPGREP_VERSION}-x86_64-unknown-linux-musl"
+
+COPY opencode.json /etc/opencode/opencode.json
+
+ENV HOME=/sandbox \
+    XDG_CONFIG_HOME=/sandbox/.config \
+    XDG_DATA_HOME=/sandbox/.local/share \
+    XDG_CACHE_HOME=/sandbox/.cache \
+    OPENCODE_CONFIG=/etc/opencode/opencode.json
+
+# OpenShift assigns the UID (group 0): make the workspace group-writable. No USER on purpose.
+RUN mkdir -p /sandbox && chgrp -R 0 /sandbox && chmod -R g=u /sandbox
+
+# The network policy names these exact binary paths: fail the build if they move.
+RUN test "$(readlink -f /usr/bin/python3.12)" = /usr/bin/python3.12 && test -x /usr/bin/curl && /usr/local/bin/rg --version >/dev/null
+
+WORKDIR /sandbox

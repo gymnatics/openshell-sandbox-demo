@@ -16,3 +16,7 @@
 node_modules/
 .ipynb_checkpoints/
 .DS_Store
+__pycache__/
+*.pyc
+# Local presenter secrets for docs/run-sheet.html (never commit)
+/secrets/

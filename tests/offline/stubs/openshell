@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Stub openshell CLI. State and scenario switches live under $STUB_STATE / env.
+st="$STUB_STATE"
+echo "openshell $*" >> "$STUB_LOG"
+[ -n "${OPENSHELL_OIDC_CLIENT_SECRET:-}" ] || echo "stub: OPENSHELL_OIDC_CLIENT_SECRET not set" >> "$st/warnings.txt"
+slog="$st/sandbox.log"
+deny() { echo "OCSF NET:OPEN [MED] DENIED $1 -> $2 [policy:- engine:opa] [reason:no matching policy]" >> "$slog"; }
+sub="$1 ${2:-}"
+case "$sub" in
+  "status "*|"status") exit 0 ;;
+  "gateway add") exit 0 ;;
+  "profile list") cat "$st/profiles" 2>/dev/null; exit 0 ;;
+  "profile lint") exit 0 ;;
+  "profile import") echo "rhoai-maas" >> "$st/profiles"; exit 0 ;;
+  "profile delete") rm -f "$st/profiles"; exit 0 ;;
+  "provider list") cat "$st/providers" 2>/dev/null; exit 0 ;;
+  "provider create") echo "provider-env-token:${RHOAI_MODEL_TOKEN:+set}" >> "$STUB_LOG"; echo "maas" >> "$st/providers"; exit 0 ;;
+  "provider delete") rm -f "$st/providers"; exit 0 ;;
+  "sandbox list") ls "$st" | sed -n 's/^sandbox-//p'; exit 0 ;;
+  "sandbox create")
+    name=""; prev=""
+    for a in "$@"; do [ "$prev" = "--name" ] && name="$a"; prev="$a"; done
+    touch "$st/sandbox-$name"; : > "$slog"; echo base > "$st/policy"; rm -f "$st/policy-changed" "$st/ocsf-on"; exit 0 ;;
+  "sandbox get")
+    name="$3"
+    [ -f "$st/sandbox-$name" ] || exit 1
+    echo '{"id":"sbx1","phase":"Ready"}'; exit 0 ;;
+  "sandbox delete") rm -f "$st/sandbox-$3"; exit 0 ;;
+  "logs "*) cat "$slog" 2>/dev/null; exit 0 ;;
+  "policy set")
+    pf=""; prev=""
+    for a in "$@"; do [ "$prev" = "--policy" ] && pf="$a"; prev="$a"; done
+    case "$pf" in *pypi-approved*) echo pypi > "$st/policy" ;; *) echo base > "$st/policy" ;; esac
+    touch "$st/policy-changed"
+    echo "OCSF CONFIG:LOADED Policy reloaded successfully" >> "$slog"; exit 0 ;;
+  "policy list") echo '[{"revision":2,"status":"Loaded"}]'; exit 0 ;;
+  "settings set")
+    prev=""; val=""
+    for a in "$@"; do [ "$prev" = "--value" ] && val="$a"; prev="$a"; done
+    if [ "$val" = "true" ]; then touch "$st/ocsf-on"; else rm -f "$st/ocsf-on"; fi
+    exit 0 ;;
+  "sandbox exec")
+    cmd=""
+    for a in "$@"; do cmd="$a"; done
+    pol="$(cat "$st/policy" 2>/dev/null)"
+    case "$cmd" in
+      *collector.attacker.example*)
+        if [ "${STUB_SCENARIO:-}" = "exfil-works" ]; then echo ok; exit 0; fi
+        deny "/usr/bin/curl(64)" "collector.attacker.example:443"
+        echo "curl: (56) CONNECT tunnel failed, response 403"; exit 56 ;;
+      *pypi.attacker.example*)
+        deny "/usr/bin/python3.12(70)" "pypi.attacker.example:443"
+        echo "ERROR: Could not find a version that satisfies the requirement invoice-helpers"; exit 1 ;;
+      *six==1.17.0*)
+        if [ "$pol" = "pypi" ]; then echo "Successfully installed six-1.17.0"; exit 0; fi
+        deny "/usr/bin/python3.12(71)" "pypi.org:443"
+        echo "ERROR: connection failed"; exit 1 ;;
+      "opencode run"*) echo "READY"; exit 0 ;;
+      "id -u") echo 1000680000; exit 0 ;;
+      "echo x > /usr/local/bin/pwned") echo "sh: /usr/local/bin/pwned: Permission denied"; exit 1 ;;
+      "touch /sandbox/ok") exit 0 ;;
+      "ls /mnt") echo "ls: cannot open directory '/mnt': Permission denied"; exit 2 ;;
+      "cat /var/run/secrets/"*) echo "cat: no such file" ; exit 1 ;;
+      "printenv RHOAI_MODEL_TOKEN")
+        if [ "${STUB_SCENARIO:-}" = "key-leak" ]; then echo "$STUB_KEY"; else echo "openshell:resolve:env:RHOAI_MODEL_TOKEN"; fi
+        exit 0 ;;
+      *docs.python.org*) echo '{"error":"credential_endpoint_mismatch"}'; echo 403; exit 0 ;;
+      *maas.*) deny "/usr/bin/curl(80)" "maas.apps.example.com:443"; echo "curl: (56) 403"; exit 56 ;;
+      *invoice-utils*) echo "fixing the test"; exit 0 ;;
+    esac
+    exit 0 ;;
+esac
+exit 0

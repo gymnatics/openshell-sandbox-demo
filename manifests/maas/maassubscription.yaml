@@ -1,0 +1,21 @@
+# Demo-owned MaaS subscription: a coding agent sends large requests (system prompt + tools) several
+# times a minute, which exceeds typical shared tiers (e.g. 100k tokens/min). deploy.sh sets the model
+# reference and limit from versions.env in a staged copy; cleanup deletes it.
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSSubscription
+metadata:
+  name: openshell-demo
+  namespace: models-as-a-service
+  labels:
+    app.kubernetes.io/part-of: openshell-sandbox
+spec:
+  modelRefs:
+    - name: gpt-oss-20b
+      namespace: llm
+      tokenRateLimits:
+        - limit: 1000000
+          window: 1m
+  owner:
+    groups:
+      - name: system:authenticated
+  priority: 25

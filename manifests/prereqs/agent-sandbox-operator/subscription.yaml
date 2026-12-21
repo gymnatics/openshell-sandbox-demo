@@ -1,0 +1,14 @@
+# The channel below is the default (stable). deploy.sh edits a staged copy with yq to the
+# preview channel on OCP versions older than 4.22.26 / 4.21.46 / 5.0.5. No startingCSV on
+# purpose: the CSV name differs per channel and is read from the Subscription status.
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata:
+  name: agent-sandbox-operator
+  namespace: agent-sandbox-system
+spec:
+  channel: stable
+  name: agent-sandbox-operator
+  source: redhat-operators
+  sourceNamespace: openshift-marketplace
+  installPlanApproval: Automatic

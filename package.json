@@ -1,8 +1,8 @@
 {
-  "name": "rhoai-demo-template",
-  "version": "0.0.1",
+  "name": "openshell-sandbox-demo",
+  "version": "0.1.0",
   "private": true,
-  "description": "Template for RHOAI demo repositories",
+  "description": "OpenShell sandbox contains a prompt-injected coding agent (RHOAI demo)",
   "scripts": {
     "validate": "rdk validate",
     "typecheck": "tsc --noEmit",
@@ -11,6 +11,7 @@
   "devDependencies": {
     "@gymnatics/rhoai-demo-kit": "github:gymnatics/rhoai-demo-kit#v0.2.0",
     "@playwright/test": "~1.66.0",
+    "@types/node": "^24.19.5",
     "typescript": "^5.9.0"
   }
 }

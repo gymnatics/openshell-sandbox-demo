@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+echo "helm $*" >> "$STUB_LOG"
+case "$1" in
+  version) echo "v3.18.2"; exit 0 ;;
+  template) echo "stub helm: registry unreachable" >&2; exit 1 ;;
+  upgrade|install|uninstall)
+    [ "${STUB_STRICT:-0}" = "1" ] && { echo "stub helm: mutating verb: $1" >&2; exit 99; }
+    exit 0 ;;
+esac
+exit 0
