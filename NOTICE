@@ -2,3 +2,10 @@ rhoai-demo-template
 Copyright 2026 gymnatics
 
 Licensed under the Apache License, Version 2.0. See LICENSE.
+
+app/opencode-sandbox/opencode.json is copied from the RHOAI toolkit
+(gymnatics/Openshift-installation, demo/lib/coding-agents/config/opencode.json),
+which is licensed under the Apache License, Version 2.0.
+
+The provider profile and policy schemas follow NVIDIA OpenShell 0.1.3 (Apache-2.0).
+The Helm install path follows the red-hat-data-services/OpenShell deploy/rhoai README (Apache-2.0).

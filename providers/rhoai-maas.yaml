@@ -1,0 +1,21 @@
+# OpenShell provider profile for RHOAI Models-as-a-Service (upstream 0.1.3 profile schema).
+# The host below is a placeholder: deploy.sh replaces it with maas.<apps-domain> via yq in a
+# temp copy before `openshell profile import`. Only the OpenCode binary may use the key.
+id: rhoai-maas
+display_name: RHOAI MaaS
+category: inference
+inference_capable: true
+credentials:
+  - name: api_key
+    env_vars: [RHOAI_MODEL_TOKEN]
+    required: true
+    auth_style: bearer
+    header_name: authorization
+endpoints:
+  - host: maas.apps.example.com
+    port: 443
+    protocol: rest
+    access: read-write
+    enforcement: enforce
+binaries:
+  - /usr/local/bin/opencode
