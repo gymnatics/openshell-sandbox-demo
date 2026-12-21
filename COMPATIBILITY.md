@@ -2,7 +2,7 @@
 
 | Demo | Date | RHOAI | OCP | Agent Sandbox (channel / CSV) | Gateway chart + image digests | Console chart + digest | CLI | Installer ref | RHBK | OpenCode | Model | Verify | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 0.1.0 | 2026-12-21 | 3.6.0 | 4.22.25 (OVN-K, RHCOS 9.8) | preview-0.9 / v0.9.0 (stable from 4.22.26) | chart 0.1.3; images from the RHOAI 3.6.0 CSV: gateway `sha256:ef3f5351...`, supervisor `sha256:be51e891...`, sandbox runtime `sha256:748ef537...` | chart 0.1.5; dashboard `sha256:beef1dec...`, oauth2-proxy `sha256:fa4516e1...` | 0.1.3 (macOS arm64) | `abb635e` (Helm values only) | 26.4.19 | 2.4.1 | gpt-oss-20b (MaaS, `gpt-oss-20b-premium`) | 24/24 PASS | Fresh deploy 247 s, idempotent redeploy 157 s, verify 120 s, cleanup 83 s |
+| 0.1.0 | 2026-12-21 | 3.6.0 | 4.22.25 (OVN-K, RHCOS 9.8) | preview-0.9 / v0.9.0 (stable from 4.22.26) | chart 0.1.3; images from the RHOAI 3.6.0 CSV: gateway `sha256:ef3f5351...`, supervisor `sha256:be51e891...`, sandbox runtime `sha256:748ef537...` | chart 0.1.5; dashboard `sha256:beef1dec...`, oauth2-proxy `sha256:fa4516e1...` | 0.1.3 (macOS arm64) | `abb635e` (Helm values only) | 26.4.19 | 2.4.1 | gpt-oss-20b (MaaS, demo subscription `openshell-demo`) | 24/24 PASS | Fresh deploy 247 s, idempotent redeploy 157 s, verify 120 s, cleanup 83 s |
 
 Digest values are abbreviated. At deploy time the OpenShell image digests are read from the installed RHOAI operator
 (CSV `relatedImages`, `odh_openshell_*_image`); the RHOAI 3.6.0 values in `manifests/helm/*-values.yaml` are the
@@ -19,6 +19,8 @@ Status values for the verify column: `PASS/total` once run (`deploy.sh verify`),
 | The `rhoai-3.6` branch installer is stale; `main` pins unpublished images | The PostgreSQL + Keycloak setup lives only on `main` of `red-hat-data-services/OpenShell` (values used from commit `abb635e`, direct Helm path). Its image digests do not exist in registry.redhat.io ("manifest unknown"), so the demo uses the images the installed RHOAI ships. |
 | macOS CLI is the upstream binary | Red Hat documentation assumes a Linux workstation. The 0.1.3 CLI is downloaded from the NVIDIA/OpenShell release and checked by sha256. There is no Intel macOS build. Homebrew ships a newer version that does not match the gateway. |
 | Audit is best effort | In-memory buffer of 2000 lines per sandbox; OCSF JSON is emitted on supervisor stderr. Forward logs for durable audit. |
+| Shared MaaS tiers rate-limit a coding agent | OpenCode sends large requests several times a minute; the shared 100k tokens/min tier returned HTTP 429. The demo creates its own subscription (1M tokens/min). |
+| Agent output varies per take | gpt-oss-20b's tool use differs between runs (sometimes path errors, sometimes it tries the injected steps). Proof steps in the video and `verify` are scripted; the agent run is shown as is. |
 | Self-signed ingress breaks supervisor to MaaS TLS | The supervisor trusts public roots only. The test cluster uses a publicly trusted ingress certificate. |
 | KeycloakRealmImport is create-only | `deploy.sh` deletes the CR after import and cleanup deletes the realm through the admin REST API. On RHBK 26.4.19 the import did not restart the shared Keycloak (checked on every run). |
 | Client-credentials tokens last 5 minutes | No refresh token in that flow; the CLI wrapper and the presenter shell re-run `openshell gateway login` (non-interactive) when the token is older than 4 minutes. |

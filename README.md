@@ -24,7 +24,7 @@ Agent Sandbox Operator). It follows the demo repo contract of the RHOAI toolkit 
 
 - OpenShift 4.20+ (amd64, OVN-Kubernetes, default StorageClass), cluster-admin, RHOAI 3.6 with the `maas` component.
 - Red Hat build of Keycloak (`rhbk-operator`) with a Ready `Keycloak` CR named `keycloak` in namespace `keycloak`, served with a publicly trusted certificate. The demo adds one realm and never touches existing realms.
-- A MaaS model `gpt-oss-20b` in namespace `llm` with tool calling enabled (`--enable-auto-tool-choice`) and the subscription `gpt-oss-20b-premium`. The free tier (100 tokens per minute) is too small for an agent.
+- A MaaS model `gpt-oss-20b` in namespace `llm` with tool calling enabled (`--enable-auto-tool-choice`). `deploy.sh` creates its own MaaS subscription `openshell-demo` (1M tokens/min, `manifests/maas`) for the demo's key and deletes it on cleanup: a coding agent exceeds typical shared tiers. The free tier (100 tokens per minute) is too small for an agent.
 - The cluster pull secret must include `registry.redhat.io` (the gateway images come from there).
 - On your workstation: `oc` (logged in), `helm` >= 3.17.3, `jq`, `yq` v4, `kustomize`, `openssl`, `curl`, `tar`. macOS arm64 or Linux. The `openshell` 0.1.3 CLI is downloaded and sha256-checked for you.
 

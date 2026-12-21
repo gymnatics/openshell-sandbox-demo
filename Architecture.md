@@ -26,6 +26,7 @@ verification only.
 | Realm `openshell-demo` | KeycloakRealmImport, then imperative | `keycloak` | Roles, clients and users for the gateway and dashboard |
 | Secret `openshell-demo-realm` | Secret | `keycloak` | Placeholder values for the realm import and the presenter password |
 | MaaS model `gpt-oss-20b` | MaaSModelRef, LLMInferenceService | `llm` | Prerequisite, not deployed here |
+| MaaS subscription `openshell-demo` | MaaSSubscription (1M tokens/min) | `models-as-a-service` | Created by deploy (`manifests/maas`), deleted by cleanup |
 
 ## Data flow
 
