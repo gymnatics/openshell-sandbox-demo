@@ -1,0 +1,19 @@
+schemaVersion: 1
+name: example-demo
+version: 0.0.1
+description: Placeholder demo; replace with one sentence on what this demo proves
+rhoai: {min: "3.6", max_tested: "3.6", tested: ["3.6"]}
+features: [{name: example-feature, tier: GA}]
+prereqs:
+  dsc_components: [dashboard]
+  operators: []
+gpu: {count: 0}
+namespaces: [example-demo]
+entrypoints:
+  deploy:  [deploy.sh, deploy]
+  verify:  [deploy.sh, verify]
+  cleanup: [deploy.sh, cleanup]
+  status:  [deploy.sh, status]
+  render:  [deploy.sh, render]
+recording:
+  storyboard: recording/storyboard.yaml

@@ -1,0 +1,14 @@
+schemaVersion: 1
+title: "Example demo"
+subtitle: "Replace with the one-line claim of this demo"
+end_card:
+  lines:
+    - "github.com/gymnatics/rhoai-demo-template"
+  note: "Replace with the support tier note, e.g. Technology Preview"
+acts:
+  - id: act-01
+    source: browser
+    spec: recording/acts/act-01.spec.ts
+    steps:
+      - {id: open-dashboard, caption: "Open the OpenShift AI dashboard", min_hold: 3.0}
+      - {id: show-result, caption: "The demo resources are ready", min_hold: 3.0}

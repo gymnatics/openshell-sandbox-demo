@@ -1,0 +1,18 @@
+# Local-only planning docs (never commit; back up outside the repo)
+/PRD.md
+/Decisions.md
+/prd.md
+/decisions.md
+# Recording output: videos live locally + Google Drive only
+/recording/out/
+/recording/.auth/
+*.mp4
+*.webm
+*.mov
+# Test output
+/test-results/
+/playwright-report/
+/tests/out/
+node_modules/
+.ipynb_checkpoints/
+.DS_Store

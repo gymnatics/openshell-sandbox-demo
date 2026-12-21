@@ -1,0 +1,16 @@
+{
+  "name": "rhoai-demo-template",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Template for RHOAI demo repositories",
+  "scripts": {
+    "validate": "rdk validate",
+    "typecheck": "tsc --noEmit",
+    "test:offline": "bash tests/offline/run.sh"
+  },
+  "devDependencies": {
+    "@gymnatics/rhoai-demo-kit": "github:gymnatics/rhoai-demo-kit#v0.2.0",
+    "@playwright/test": "~1.66.0",
+    "typescript": "^5.9.0"
+  }
+}
