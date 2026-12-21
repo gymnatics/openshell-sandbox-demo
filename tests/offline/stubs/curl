@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+st="$STUB_STATE"
+echo "curl $*" >> "$STUB_LOG"
+args="$*"
+case "$args" in
+  *api-keys*) cat >/dev/null; printf '{"key":"%s"}' "$STUB_MINT_KEY" ;;
+  *"/realms/openshell-demo/"*) if [ -f "$st/realm-served" ]; then printf '200'; else printf '404'; fi ;;
+  *"/realms/master/"*) printf '200' ;;
+  *dashboard-*) printf '302' ;;
+  *) printf '200' ;;
+esac
+exit 0

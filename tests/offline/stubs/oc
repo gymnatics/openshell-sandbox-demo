@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# Stub oc for the offline tests. Logs argv, keeps tiny state under $STUB_STATE, never talks to a cluster.
+st="$STUB_STATE"
+echo "oc $*" >> "$STUB_LOG"
+args=" $* "
+if [ "${STUB_STRICT:-0}" = "1" ]; then
+  for a in "$@"; do
+    case "$a" in
+      apply|create|delete|patch|replace|label|annotate|scale|rollout|start-build|exec)
+        echo "stub oc: mutating verb: $a" >&2; exit 99 ;;
+    esac
+  done
+fi
+case "$args" in
+  *" apply -f - "*)
+    n="$(ls "$st"/applied-* 2>/dev/null | wc -l | tr -d ' ')"
+    cat > "$st/applied-$n.json"
+    if [ "$(jq -r '.kind' "$st/applied-$n.json")" = "Secret" ]; then
+      cp "$st/applied-$n.json" "$st/secret-$(jq -r '.metadata.namespace + "_" + .metadata.name' "$st/applied-$n.json").json"
+    fi
+    exit 0 ;;
+  *" apply -k "*agent-sandbox-operator*) touch "$st/aso-installed"; exit 0 ;;
+  *" apply -k "*keycloak-realm*) touch "$st/realm-import-applied"; exit 0 ;;
+  *" delete keycloakrealmimport "*) touch "$st/realm-cr-deleted" "$st/realm-served"; exit 0 ;;
+  *" whoami -t"*) echo "${STUB_OC_TOKEN:-stub-oc-token}"; exit 0 ;;
+  *" whoami"*) exit 0 ;;
+  *" auth can-i "*) echo yes; exit 0 ;;
+  *" get clusterversion "*) printf '%s' "${STUB_OCP:-4.22.25}"; exit 0 ;;
+  *" get ingresses.config"*) printf 'apps.example.com'; exit 0 ;;
+  *" get crd sandboxes.agents.x-k8s.io"*)
+    if [ -f "$st/aso-installed" ] || [ "${STUB_ASO:-0}" = "1" ]; then
+      case "$args" in *jsonpath*) printf 'v1beta1' ;; esac
+      exit 0
+    fi
+    exit 1 ;;
+  *" get subscription "*) printf 'agent-sandbox-operator.v0.9.0'; exit 0 ;;
+  *" get csv "*) printf 'Succeeded'; exit 0 ;;
+  *" wait "*|*" rollout status "*) exit 0 ;;
+  *" get keycloakrealmimport "*)
+    case "$args" in
+      *Done*) [ -f "$st/realm-import-applied" ] && printf 'True' ;;
+      *HasErrors*) printf 'False' ;;
+    esac
+    exit 0 ;;
+  *" get keycloak "*) printf 'keycloak.apps.example.com'; exit 0 ;;
+  *" get pod keycloak-0 "*) echo '{"metadata":{"uid":"kc-uid-1"},"status":{"containerStatuses":[{"restartCount":0}]}}'; exit 0 ;;
+  *" get pods "*)
+    rc=0
+    [ "${STUB_RESTART:-0}" = "1" ] && [ -f "$st/policy-changed" ] && rc=1
+    cat <<JSON
+{"items":[
+ {"metadata":{"name":"osh-verify-wl","uid":"uid-wl","labels":{"openshell.ai/boundary-pair":"sbx1"}},"status":{"containerStatuses":[{"restartCount":$rc}]}},
+ {"metadata":{"name":"os-supervisor-sbx1","uid":"uid-sup","labels":{"openshell.ai/boundary-pair":"sbx1"}},"status":{"containerStatuses":[{"restartCount":0}]}}
+]}
+JSON
+    exit 0 ;;
+  *" logs "*"-c agent"*) echo "OCSF CONFIG:ENABLED Landlock ruleset built [paths:5 skipped:0]"; exit 0 ;;
+  *" logs "*"-c supervisor"*)
+    [ -f "$st/ocsf-on" ] && echo 'OCSF-JSON {"class_uid":4001,"activity_name":"Open","disposition":"Blocked"}'
+    exit 0 ;;
+  *" get istag "*)
+    case "$args" in
+      *jsonpath*) printf 'sha256:%s' "$(printf 'a%.0s' $(seq 1 64))" ;;
+      *) h=""; [ -f "$st/image-hash" ] && h="$(cat "$st/image-hash")"
+         echo "{\"image\":{\"dockerImageMetadata\":{\"Config\":{\"Labels\":{\"io.rhoai-demo/source-hash\":\"$h\"}}}}}" ;;
+    esac
+    exit 0 ;;
+  *" get secret "*)
+    # find "get secret NAME" and -n NS
+    name=""; ns=""; prev=""
+    for a in "$@"; do
+      [ "$prev" = "secret" ] && name="$a"
+      [ "$prev" = "-n" ] && ns="$a"
+      prev="$a"
+    done
+    f="$st/secret-${ns}_${name}.json"
+    if [ -f "$f" ]; then cat "$f"; exit 0; fi
+    echo "Error from server (NotFound): secrets \"$name\" not found" >&2
+    exit 1 ;;
+  *" exec "*) cat > "$st/exec-stdin.txt"; exit 0 ;;
+  *" start-build "*) exit 0 ;;
+esac
+exit 0
