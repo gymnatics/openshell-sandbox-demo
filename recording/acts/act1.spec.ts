@@ -29,6 +29,7 @@ test("act1", async ({ page, step }) => {
     await step("p1-dashboard-logs");
     await page.goto(sandboxUrl());
     await openTab(page, "Logs");
+    await page.getByLabel("Auto-refresh").uncheck().catch(() => undefined);
     await page.getByPlaceholder("Search").fill("DENIED");
     await hold(2500);
     await softHighlight(page, page.getByText("DENIED").first(), "Blocked attempts, recorded", 5000);
