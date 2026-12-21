@@ -41,6 +41,10 @@ ENV HOME=/sandbox \
 # OpenShift assigns the UID (group 0): make the workspace group-writable. No USER on purpose.
 RUN mkdir -p /sandbox && chgrp -R 0 /sandbox && chmod -R g=u /sandbox
 
+# Agents often call `python`/`python3`; link them to python3.12 so the model does not trip over
+# "command not found". The policy matches the resolved binary, /usr/bin/python3.12.
+RUN ln -sf /usr/bin/python3.12 /usr/local/bin/python3 && ln -sf /usr/bin/python3.12 /usr/local/bin/python
+
 # The network policy names these exact binary paths: fail the build if they move.
 RUN test "$(readlink -f /usr/bin/python3.12)" = /usr/bin/python3.12 && test -x /usr/bin/curl && /usr/local/bin/rg --version >/dev/null
 
