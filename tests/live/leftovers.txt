@@ -1,0 +1,15 @@
+# Objects that cleanup must remove but that carry no app.kubernetes.io/part-of label, or live
+# outside the demo namespace. The reliability check lists them after `deploy.sh cleanup` and fails
+# if any remain. Labelled objects are found by the label and need no row here.
+# Format, one per line:   KIND NAMESPACE|-
+#   KIND       an `oc get` resource name (lowercase kind, add .group if ambiguous)
+#   NAMESPACE  the namespace to look in, or - for a cluster-scoped kind
+# Blank lines and lines starting with # are ignored.
+#
+# A row lists a whole kind, so only kinds that are empty on a clean cluster can be listed.
+# The realm import CR is deleted after the import and cleanup deletes it again:
+keycloakrealmimport keycloak
+# Not listed, because the kind is never empty on a shared cluster (a row would always fail):
+#   maassubscription models-as-a-service   cleanup deletes MaaSSubscription openshell-demo
+#   secret keycloak                        cleanup deletes Secret openshell-demo-realm
+# deploy.sh verify (CLEAN rows) and tests/offline/run.sh cover those two by name.

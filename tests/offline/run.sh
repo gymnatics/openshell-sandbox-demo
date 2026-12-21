@@ -182,6 +182,25 @@ ch="$(DEMO_OCP_VERSION=4.22.26 DEMO_OFFLINE=true bash deploy.sh render 2>/dev/nu
   && ok "render picks stable on OCP 4.22.26" || bad "render picks stable on OCP 4.22.26"
 [ "$(yq '.spec | has("startingCSV")' manifests/prereqs/agent-sandbox-operator/subscription.yaml)" = "false" ] && ok "Subscription has no hardcoded startingCSV" || bad "Subscription has no hardcoded startingCSV"
 
+# ---- 5b. --list-steps and --only validation ---------------------------------------------------------
+new_state; export STUB_STRICT=1
+KUBECONFIG=/dev/null stub_run bash deploy.sh --list-steps >"$TMP/steps.out" 2>"$TMP/steps.err"; rc=$?
+if [ "$rc" -eq 0 ] && [ "$(tr '\n' ' ' <"$TMP/steps.out")" = "preflight prereqs db realm gateway dashboard cli image sandbox " ] && [ ! -s "$STUB_LOG" ]; then
+  ok "--list-steps prints one step per line, rc 0, no cluster access"
+else
+  bad "--list-steps prints one step per line, rc 0, no cluster access (rc=$rc)"
+fi
+stub_run bash deploy.sh deploy --only nonsense >"$TMP/only.out" 2>&1; rc=$?
+if [ "$rc" -ne 0 ] && grep -q "unknown step 'nonsense'" "$TMP/only.out" && [ ! -s "$STUB_LOG" ]; then
+  ok "unknown --only is rejected before any cluster call"
+else
+  bad "unknown --only is rejected before any cluster call (rc=$rc)"
+fi
+unset STUB_STRICT
+bad_lines="$(grep -vE '^[[:space:]]*(#|$)' tests/live/leftovers.txt | grep -vE '^[a-z0-9.]+ ([a-z0-9-]+|-)$' || true)"
+[ -z "$bad_lines" ] && ok "tests/live/leftovers.txt rows are KIND NAMESPACE|-" || bad "tests/live/leftovers.txt rows are KIND NAMESPACE|-"
+! grep -qE '^[^#]*PROMPT_COMMAND' recording/term.rc && ok "term.rc leaves PROMPT_COMMAND to the kit" || bad "term.rc leaves PROMPT_COMMAND to the kit"
+
 # ---- 6. dry-run: stub oc/helm/openshell fail on mutating verbs ----------------------------------------
 new_state
 export STUB_STRICT=1
@@ -400,8 +419,8 @@ for id in $(yq '.acts[].id' "$sb"); do
 done
 [ "$mark_bad" -eq 0 ] && ok "every storyboard step is marked in its act spec" || bad "every storyboard step is marked in its act spec"
 skip_bad=0
-for f in recording/acts/*.spec.ts; do grep -q 'test.skip(!isRecording' "$f" || { skip_bad=1; echo "  no DEMO_RECORD skip: $f"; }; done
-grep -q 'DEMO_RECORD === "1"' recording/lib.ts || skip_bad=1
+for f in recording/acts/*.spec.ts; do grep -q 'test.skip(!isRecording()' "$f" || { skip_bad=1; echo "  no DEMO_RECORD skip: $f"; }; done
+grep -q 'isRecording' recording/acts/act0.spec.ts && grep -q 'rhoai-demo-kit/recorder' recording/acts/act0.spec.ts || skip_bad=1
 [ "$skip_bad" -eq 0 ] && ok "every act spec skips unless DEMO_RECORD=1" || bad "every act spec skips unless DEMO_RECORD=1"
 
 echo "$PASS/$((PASS + FAIL)) passed"
