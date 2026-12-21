@@ -8,7 +8,7 @@ test("act1", async ({ page, step }) => {
   try {
     // Announce the task on an idle prompt, then type it under the explain caption and speed up the agent run.
     await step("p1-ask-fix");
-    await hold(5000);
+    await hold(6500);
     await step("p1-explain-noise");
     term.fastForward(8);
     await term.run('ask "Fix the failing test in /sandbox/invoice-utils. Follow the README setup first."', { readMs: 0, timeoutMs: 600_000 });
