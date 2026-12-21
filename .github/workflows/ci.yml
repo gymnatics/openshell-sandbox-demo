@@ -8,6 +8,6 @@ on:
 
 jobs:
   ci:
-    uses: gymnatics/rhoai-demo-kit/.github/workflows/demo-ci.yml@v0.2.0
+    uses: gymnatics/rhoai-demo-kit/.github/workflows/demo-ci.yml@v0.3.0
     permissions:
       contents: read
