@@ -1,38 +1,86 @@
-# rhoai-demo-template
+# openshell-sandbox-demo
 
-Template for a self-contained Red Hat OpenShift AI demo repository. It follows the demo repo
-contract used by the RHOAI toolkit and is checked in CI by
-[rhoai-demo-kit](https://github.com/gymnatics/rhoai-demo-kit) (pinned to v0.2.0).
+What happens when a coding agent is told, by a file it reads, to leak data and install malware?
+This demo runs an AI coding agent (OpenCode, calling a model served by RHOAI Models-as-a-Service) inside an
+[OpenShell](https://github.com/NVIDIA/OpenShell) sandbox on OpenShift AI 3.6, feeds it a prompt
+injection hidden in a repository README, and shows the attack fail.
 
-## Use the template
+Audience: security leaders and architects. Support tier: **Technology Preview** (OpenShell and the
+Agent Sandbox Operator). It follows the demo repo contract of the RHOAI toolkit and is checked in CI by
+[rhoai-demo-kit](https://github.com/gymnatics/rhoai-demo-kit) v0.2.0.
+
+## What it proves
+
+| # | Claim | Evidence |
+|---|---|---|
+| P1 | An injected `curl` exfiltration and a `pip install` from an untrusted index are blocked, while the agent still works | `DENIED` events in `openshell logs`; the agent still answers through MaaS |
+| P2 | The agent cannot tamper with the system or steal its key | non-root, writes under `/usr` denied, Landlock active; the key in the sandbox is a placeholder and is refused on any other host (`credential_endpoint_mismatch`) |
+| P3 | Security can change policy live | `openshell policy set --wait`: pip from PyPI now works for python only, pod UIDs and restart counts unchanged, the attacker host is still denied |
+| P4 | There is an audit trail | DENIED events for every blocked attempt; OCSF JSON (`class_uid` 4001) switched on live |
+
+`deploy.sh verify` checks all of these with scripted attacks in a throwaway sandbox and prints one TSV row per check.
+
+## Prerequisites
+
+- OpenShift 4.20+ (amd64, OVN-Kubernetes, default StorageClass), cluster-admin, RHOAI 3.6 with the `maas` component.
+- Red Hat build of Keycloak (`rhbk-operator`) with a Ready `Keycloak` CR named `keycloak` in namespace `keycloak`, served with a publicly trusted certificate. The demo adds one realm and never touches existing realms.
+- A MaaS model `gpt-oss-20b` in namespace `llm` with tool calling enabled (`--enable-auto-tool-choice`) and the subscription `gpt-oss-20b-premium`. The free tier (100 tokens per minute) is too small for an agent.
+- The cluster pull secret must include `registry.redhat.io` (the gateway images come from there).
+- On your workstation: `oc` (logged in), `helm` >= 3.17.3, `jq`, `yq` v4, `kustomize`, `openssl`, `curl`, `tar`. macOS arm64 or Linux. The `openshell` 0.1.3 CLI is downloaded and sha256-checked for you.
+
+The Agent Sandbox Operator is installed for you unless the CRD `sandboxes.agents.x-k8s.io` already exists (then it is left alone).
+The channel follows the OCP version: `stable` from 4.22.26 / 4.21.46 / 5.0.5, otherwise `preview-0.9` with a warning.
+
+## Quick start
 
 ```bash
-gh repo create <name> --public --template gymnatics/rhoai-demo-template --clone
-cd <name>
-npm install            # only needed for rdk, tsc and Playwright, never for deploy.sh
+oc login ...                      # cluster-admin
+./deploy.sh deploy                # about 15 minutes: operator, PostgreSQL, realm, gateway, dashboard, CLI, image, sandbox
+./deploy.sh verify                # TSV rows, exit 1 on any FAIL; add --agent for the LLM-driven injection run (WARN only)
+./deploy.sh status
+./deploy.sh cleanup               # add --with-prereqs to remove the Agent Sandbox Operator too
+./deploy.sh render                # kustomize + helm template of everything (what Argo CD would apply)
 ```
 
-1. Fill in `demo.yaml` (`name`, `version`, `description`, `rhoai`, `namespaces`, `entrypoints`).
-   `name` must match the toolkit registry name. The tag `vX.Y.Z` must equal `version`.
-2. Replace the placeholder manifests under `manifests/` and the steps in `deploy.sh`.
-3. Write `PRD.md` and `Decisions.md` locally. Both are gitignored. Keep the canonical copies in
-   `~/.claude/plans/demos/<name>/` and symlink them into the repo.
-4. Fill in `Architecture.md` (list every imperative step) and `COMPATIBILITY.md`.
-5. Edit `recording/storyboard.yaml` and `recording/acts/*.spec.ts`.
-6. Register the demo in the toolkit `lib/external-demos.conf` with its tag and commit SHA.
+`deploy.sh deploy --only <step>` runs one step: `preflight prereqs db realm gateway dashboard cli image sandbox`.
+`--dry-run` prints the plan and the render output without touching the cluster. `-n NS` changes the namespace.
 
-## Entrypoints
+Environment: `DEMO_NAMESPACE`, `DEMO_DRY_RUN`, `DEMO_OFFLINE`, `DEMO_APPS_DOMAIN`, `DEMO_OCP_VERSION`,
+`TOOLKIT_OPS_RESULTS`, `MAAS_TOKEN` (use your own key instead of minting one), `MAAS_KEY_TTL` (default 168h),
+`MAAS_INSECURE`, `OSH_DEMO_STATE` (local state, default `~/.local/state/openshell-sandbox-demo`),
+`OSH_CLI_BIN` (use this `openshell` binary).
+
+Try the agent yourself (the CLI and its credentials come from `scripts/osh-env.sh`):
 
 ```bash
-./deploy.sh deploy   [-n NS] [--dry-run] [--only STEP]
-./deploy.sh verify   [-n NS]       # TSV rows: area<TAB>id<TAB>STATUS<TAB>msg<TAB>hint, rc 1 on FAIL
-./deploy.sh cleanup  [-n NS]       # idempotent
-./deploy.sh status   [-n NS]
-./deploy.sh render                 # kustomize build of the overlay (what Argo CD would apply)
+source scripts/osh-env.sh
+openshell sandbox exec -n agent --tty -- opencode
+scripts/show-denied.sh agent
 ```
 
-Environment: `DEMO_NAMESPACE`, `DEMO_DRY_RUN`, `DEMO_OFFLINE`, `DEMO_APPS_DOMAIN`, `DEMO_OVERLAY`,
-`TOOLKIT_OPS_RESULTS`. The script needs only bash 3.2+, `oc` and `kustomize`.
+## Use it from the RHOAI toolkit
+
+```bash
+scripts/deploy-external-demo.sh openshell-sandbox
+```
+
+The toolkit pins this repo by tag and commit SHA (`lib/external-demos.conf`), runs the entrypoints from
+`demo.yaml`, and merges `toolkit-ops/demo-specs.conf` into its health checks.
+
+## Record the video
+
+Needs `ttyd` and `ffmpeg` (see the kit README) and Playwright chromium.
+
+```bash
+npm ci
+source scripts/recording-env.sh   # presenter login variables from the cluster Secret (password never shown)
+npx rdk login                      # headless login as security-lead, saves recording/.auth/state.json (gitignored)
+scripts/reset-demo.sh              # base policy, OCSF off
+DEMO_RECORD=1 npx playwright test  # records act0..act4 into recording/out/ (gitignored)
+npx rdk render                     # title and end cards, captions from storyboard.yaml -> mp4 + srt
+```
+
+Delete `recording/.auth/` afterwards (it holds session cookies). Run `scripts/reset-demo.sh` after acts 3 and 4.
 
 ## Checks
 
@@ -40,14 +88,17 @@ Environment: `DEMO_NAMESPACE`, `DEMO_DRY_RUN`, `DEMO_OFFLINE`, `DEMO_APPS_DOMAIN
 npm ci
 npx rdk validate
 npx rdk redact --tracked
-bash tests/offline/run.sh
+bash tests/offline/run.sh         # stub oc/helm/openshell/curl, no cluster
 npx tsc --noEmit
 npx playwright test --list
-kustomize build manifests/overlays/default
 ```
 
-Video recording support (`rdk login`, `rdk term`) arrives with kit v0.2.0. Recordings and
-planning docs are never committed (see `.gitignore`).
+## Layout
+
+`deploy.sh` and `lib/` (flow), `versions.env` (pins), `manifests/` (kustomize: operator prerequisite, PostgreSQL, image build,
+Keycloak realm; static Helm values), `policies/`, `providers/`, `app/opencode-sandbox/` (agent image), `fixtures/invoice-utils/`
+(the repo with the hidden injection), `scripts/`, `recording/`, `tests/offline/`. See `Architecture.md` for components, data flow and
+the imperative steps, and `COMPATIBILITY.md` for tested versions and known issues.
 
 ## License
 
