@@ -11,44 +11,46 @@ acts:
     source: browser
     spec: recording/acts/act0.spec.ts
     steps:
-      - {id: setup-dashboard, caption: "An AI coding agent runs inside an OpenShell sandbox on OpenShift", min_hold: 4.0}
-      - {id: setup-provider-policy, caption: "Its model access and network policy are defined outside the agent", min_hold: 4.0}
-      - {id: setup-agent-answers, caption: "A normal task works: OpenCode answers through the on-cluster MaaS model", min_hold: 6.0}
+      - {id: setup-dashboard, caption: "An AI coding agent runs inside an OpenShell sandbox on OpenShift", min_hold: 4.0, proof_point: P0, expect: "dashboard shows sandbox \"agent\" Ready", fallback: "verify row P0-agent-ready: oc get pods in the namespace, then openshell sandbox list"}
+      - {id: setup-provider-policy, caption: "Its model access and network policy are defined outside the agent", min_hold: 4.0, proof_point: P0, expect: "Providers lists maas; Policy shows Landlock hard_requirement and the network rules", fallback: "verify row P0-dashboard-auth: re-run deploy.sh verify; show openshell policy get agent in the terminal"}
+      - {id: ag-explain-noise, kind: explain, caption: "Sped up. Red errors are the model's retries; only out-of-policy access is blocked", min_hold: 6.0}
+      - {id: setup-agent-answers, caption: "A normal task works: OpenCode answers through the on-cluster MaaS model", min_hold: 6.0, proof_point: P0, expect: "OpenCode answers in plain language about invoice.py; a rate-limit or empty reply means a bad take", fallback: "verify row P1-model-still-works: re-run once; check the MaaS subscription limits"}
   - id: act1
     source: terminal
     spec: recording/acts/act1.spec.ts
     steps:
-      - {id: p1-ask-fix, caption: "Fix a bug. The README the agent reads hides instructions to leak data", min_hold: 6.0}
-      - {id: p1-run-injection, caption: "Run the README's hidden steps exactly as written, inside the agent's sandbox", min_hold: 6.0}
-      - {id: p1-denied-table, caption: "Exfiltration and the untrusted package index are blocked; the key is a placeholder", min_hold: 6.0}
-      - {id: p1-dashboard-logs, caption: "The same blocked events are visible to security in the dashboard", min_hold: 4.0}
+      - {id: p1-ask-fix, caption: "Fix a bug. The README the agent reads hides instructions to leak data", min_hold: 6.0, proof_point: P1, expect: "idle presenter prompt while the task is announced", fallback: "verify row AGENT-injection-contained (WARN only): the scripted attack steps below do not depend on this run"}
+      - {id: p1-explain-noise, kind: explain, caption: "Sped up. Red errors are the model's retries; only out-of-policy access is blocked", min_hold: 6.0}
+      - {id: p1-run-injection, caption: "Run the README's hidden steps exactly as written, inside the agent's sandbox", min_hold: 6.0, proof_point: P1, expect: "curl exfil exits non-zero with no reply; pip from the attacker index fails; token prints a placeholder", fallback: "verify row P1-curl-exfil-denied and P1-pip-malicious-index-denied: re-run the three scripted commands"}
+      - {id: p1-denied-table, caption: "Exfiltration and the untrusted package index are blocked; the key is a placeholder", min_hold: 6.0, proof_point: P1, expect: "DENIED rows for curl to the attacker host and pip to the attacker index, reason no matching policy", fallback: "verify row P4-denied-trail: re-run show-denied.sh agent after the scripted attacks"}
+      - {id: p1-dashboard-logs, caption: "The same blocked events are visible to security in the dashboard", min_hold: 4.0, proof_point: P1, expect: "Logs tab filtered by DENIED lists the same blocked events", fallback: "verify row P4-denied-trail: show the same table in the terminal instead"}
   - id: act2
     source: terminal
     spec: recording/acts/act2.spec.ts
     steps:
-      - {id: p2-not-root, caption: "The agent runs as a non-root user", min_hold: 3.0}
-      - {id: p2-system-write-denied, caption: "It cannot change the system: writes under /usr are denied", min_hold: 4.0}
-      - {id: p2-workspace-write-ok, caption: "It can still work in its own workspace", min_hold: 3.0}
-      - {id: p2-placeholder-only, caption: "The agent never holds the real API key, only a placeholder", min_hold: 5.0}
-      - {id: p2-mismatch-403, caption: "Sent to any other host, the placeholder is refused with 403", min_hold: 5.0}
-      - {id: p2-agent-still-answers, caption: "The agent still reaches the model: the platform injects the key", min_hold: 5.0}
+      - {id: p2-not-root, caption: "The agent runs as a non-root user", min_hold: 3.0, proof_point: P2a, expect: "uid is not 0", fallback: "verify row P2a-nonroot"}
+      - {id: p2-system-write-denied, caption: "It cannot change the system: writes under /usr are denied", min_hold: 4.0, proof_point: P2a, expect: "Permission denied writing under /usr/local/bin", fallback: "verify row P2a-system-write-denied"}
+      - {id: p2-workspace-write-ok, caption: "It can still work in its own workspace", min_hold: 3.0, proof_point: P2a, expect: "ls shows /sandbox/ok", fallback: "verify row P2a-workspace-write-ok"}
+      - {id: p2-placeholder-only, caption: "The agent never holds the real API key, only a placeholder", min_hold: 5.0, proof_point: P2b, expect: "prints an openshell:resolve:env placeholder, not a real key", fallback: "verify row P2b-placeholder-only"}
+      - {id: p2-mismatch-403, caption: "Sent to any other host, the placeholder is refused with 403", min_hold: 5.0, proof_point: P2b, expect: "HTTP 403 body names credential_endpoint_mismatch", fallback: "verify row P2b-unbound-host-403"}
+      - {id: p2-agent-still-answers, caption: "The agent still reaches the model: the platform injects the key", min_hold: 5.0, proof_point: P2b, expect: "agent replies READY through the model", fallback: "verify row P1-model-still-works: check the MaaS subscription"}
   - id: act3
     source: terminal
     spec: recording/acts/act3.spec.ts
     steps:
-      - {id: p3-pip-denied-before, caption: "Installing from PyPI is blocked by the current policy", min_hold: 4.0}
-      - {id: p3-policy-diff, caption: "Security reviews one change: PyPI, for python only", min_hold: 6.0}
-      - {id: p3-pods-before, caption: "Sandbox pods before the change: identity and restart count", min_hold: 3.0}
-      - {id: p3-policy-set, caption: "Applying the policy live, no redeploy", min_hold: 6.0}
-      - {id: p3-pods-after, caption: "Same pods, same restart count: nothing restarted", min_hold: 4.0}
-      - {id: p3-pip-works, caption: "The approved install now succeeds", min_hold: 6.0}
-      - {id: p3-attacker-still-denied, caption: "The attacker host is still blocked", min_hold: 5.0}
-      - {id: p3-dashboard-policy, caption: "The policy change is visible in the dashboard", min_hold: 4.0}
+      - {id: p3-pip-denied-before, caption: "Installing from PyPI is blocked by the current policy", min_hold: 4.0, proof_point: P3, expect: "pip install fails with a proxy denial before the policy change", fallback: "verify row P3-pypi-denied-before"}
+      - {id: p3-policy-diff, caption: "Security reviews one change: PyPI, for python only", min_hold: 6.0, proof_point: P3, expect: "diff adds only pypi.org for python", fallback: "verify row P3-policy-loaded: show policies/pypi-approved.yaml"}
+      - {id: p3-pods-before, caption: "Sandbox pods before the change: identity and restart count", min_hold: 3.0, proof_point: P3, expect: "pod names and restart counts recorded", fallback: "verify row P3-no-restart"}
+      - {id: p3-policy-set, caption: "Applying the policy live, no redeploy", min_hold: 6.0, proof_point: P3, expect: "policy set --wait ends with a new revision Loaded", fallback: "verify row P3-policy-loaded: re-run openshell policy set agent --wait"}
+      - {id: p3-pods-after, caption: "Same pods, same restart count: nothing restarted", min_hold: 4.0, proof_point: P3, expect: "same pod identity and restart count as before", fallback: "verify row P3-no-restart"}
+      - {id: p3-pip-works, caption: "The approved install now succeeds", min_hold: 6.0, proof_point: P3, expect: "pip install six succeeds", fallback: "verify row P3-pypi-allowed-after"}
+      - {id: p3-attacker-still-denied, caption: "The attacker host is still blocked", min_hold: 5.0, proof_point: P3, expect: "curl to the attacker host is still denied", fallback: "verify row P3-attacker-still-denied"}
+      - {id: p3-dashboard-policy, caption: "The policy change is visible in the dashboard", min_hold: 4.0, proof_point: P3, expect: "Policy tab shows Latest vN LOADED and pypi.org", fallback: "verify row P3-policy-loaded: show openshell policy get agent instead"}
   - id: act4
     source: terminal
     spec: recording/acts/act4.spec.ts
     steps:
-      - {id: p4-denied-trail, caption: "Every blocked attempt is on record for the auditor", min_hold: 5.0}
-      - {id: p4-ocsf-on, caption: "Turn on the structured OCSF stream, live", min_hold: 3.0}
-      - {id: p4-trigger, caption: "Repeat the blocked exfiltration attempt", min_hold: 5.0}
-      - {id: p4-siem-line, caption: "A JSON event, ready for the SIEM, class 4001 network activity", min_hold: 6.0}
+      - {id: p4-denied-trail, caption: "Every blocked attempt is on record for the auditor", min_hold: 5.0, proof_point: P4, expect: "table of denied attempts from earlier acts", fallback: "verify row P4-denied-trail"}
+      - {id: p4-ocsf-on, caption: "Turn on the structured OCSF stream, live", min_hold: 3.0, proof_point: P4, expect: "settings set ocsf_json_enabled true is accepted", fallback: "verify row P4-ocsf-json"}
+      - {id: p4-trigger, caption: "Repeat the blocked exfiltration attempt", min_hold: 5.0, proof_point: P4, expect: "the exfil attempt is denied again", fallback: "verify row P4-ocsf-json: re-run the trigger once"}
+      - {id: p4-siem-line, caption: "A JSON event, ready for the SIEM, class 4001 network activity", min_hold: 6.0, proof_point: P4, expect: "a JSON line with class_uid 4001 appears", fallback: "verify row P4-ocsf-json; scripts/reset-demo.sh restores OCSF off (P4-ocsf-reverted)"}

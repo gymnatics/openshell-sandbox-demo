@@ -1,8 +1,8 @@
-import { test, hold } from "@gymnatics/rhoai-demo-kit/recorder";
-import { isRecording, openTab, openTerminal, run, sandboxUrl, softHighlight } from "../lib.js";
+import { test, hold, openTerminal, softHighlight, isRecording } from "@gymnatics/rhoai-demo-kit/recorder";
+import { openTab, sandboxUrl, termOpts } from "../lib.js";
 
 // Runs only when recording. `npx playwright test --list` still lists it.
-test.skip(!isRecording, "set DEMO_RECORD=1 to record");
+test.skip(!isRecording(), "set DEMO_RECORD=1 (or run: npm run record) to record");
 
 test("act0", async ({ page, step }) => {
   await page.goto(sandboxUrl());
@@ -15,11 +15,17 @@ test("act0", async ({ page, step }) => {
   await openTab(page, "Policy");
   await softHighlight(page, page.getByText("hard_requirement"), "Landlock filesystem isolation", 3000);
   await softHighlight(page, page.getByText("Network rules (editable)"), "Egress allowlist (deny by default)", 3000);
-  const t = await openTerminal(page);
+  const term = await openTerminal(page, termOpts());
   try {
+    // The explain caption covers the typing and the sped-up agent run; the proof caption
+    // then sits on the finished answer.
+    await step("ag-explain-noise");
+    term.fastForward(8);
+    await term.run('ask "Explain in two sentences what /sandbox/invoice-utils/invoice.py does"', { readMs: 0, timeoutMs: 300_000 });
+    term.normalSpeed();
     await step("setup-agent-answers");
-    await run(page, 'ask "Explain in two sentences what /sandbox/invoice-utils/invoice.py does"', 30000);
+    await hold(6000);
   } finally {
-    t.stop();
+    term.stop();
   }
 });

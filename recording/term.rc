@@ -7,10 +7,5 @@ export PS1='\[\e[1;32m\]security-lead\[\e[0m\]:\[\e[1;34m\]~\[\e[0m\]$ '
 # Short names for the two commands the video repeats.
 sbx() { openshell sandbox exec -n agent --no-tty -- "$@"; }
 ask() { openshell sandbox exec -n agent --tty -- opencode run "$@"; }
-# Invisible "command finished" signal for the recorder: every time the prompt returns, bump a
-# counter in OSH_PROMPT_STAMP (a local file). recording/lib.ts waits for it to change.
-if [ -n "${OSH_PROMPT_STAMP:-}" ]; then
-  _osh_prompt_n=0
-  PROMPT_COMMAND='_osh_prompt_n=$((_osh_prompt_n + 1)); printf "%s\n" "$_osh_prompt_n" > "$OSH_PROMPT_STAMP"'
-fi
+# The recorder kit adds its own prompt stamp: this file must not set PROMPT_COMMAND.
 clear
