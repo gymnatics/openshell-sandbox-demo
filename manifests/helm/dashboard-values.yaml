@@ -1,0 +1,43 @@
+# Static values for the OpenShell dashboard (console) chart 0.1.5 (release "openshell-dashboard").
+# Cluster-specific values (issuer, client id, audience, route host, gateway URL) are generated
+# with yq into a temp file by deploy.sh. No caConfigMapName: the issuer is publicly trusted.
+fullnameOverride: openshell-dashboard
+podSecurityContext: null
+securityContext:
+  runAsUser: null
+  seccompProfile:
+    type: RuntimeDefault
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+dashboard:
+  image:
+    registry: registry.redhat.io
+    repository: rhoai/odh-openshell-dashboard-rhel9
+    digest: sha256:b1c4ae0e112ae974a7e61f62c7a5f6ed806585dec584e5289157d3c10ac12aa7
+authProxy:
+  image:
+    registry: registry.access.redhat.com
+    repository: hi/oauth2-proxy
+    digest: sha256:fa4516e1c5bf6be0a7fc5291adc536e867951deee3449422a8bcfdef173c8edf
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+gateway:
+  caSecretName: openshell-client-tls
+oidc:
+  provider: keycloak-oidc
+  existingSecret: openshell-dashboard-oidc
+  rolesClaim: realm_access.roles
+  adminRole: openshell-admin
+  userRole: openshell-user
+  codeChallengeMethod: S256
+  allowedRoles: [openshell-admin, openshell-user]
+  scope: openid email profile
+openshiftRoute:
+  enabled: true
+  termination: edge
+networkPolicy:
+  ingressNamespace: openshift-ingress

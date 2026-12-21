@@ -1,0 +1,61 @@
+# Dev-only single-instance PostgreSQL for the OpenShell gateway (upstream README recipe).
+# The Secret openshell-db-secret (keys username, password) is created by deploy.sh.
+# The image is pinned by digest; keep it in sync with PG_IMAGE in versions.env.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: openshell-db
+  labels:
+    app: openshell-db
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: openshell-db
+  template:
+    metadata:
+      labels:
+        app: openshell-db
+    spec:
+      containers:
+        - name: postgresql
+          image: registry.access.redhat.com/hi/postgresql@sha256:67599d73c3dae0e8685c2f9ba31c11028477816bbc254cf862543cfb11c2dc3f
+          ports:
+            - containerPort: 5432
+              name: postgresql
+          env:
+            - name: POSTGRES_USER
+              value: openshell
+            - name: POSTGRES_DATABASE
+              value: openshell
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: openshell-db-secret
+                  key: password
+          # tcpSocket: the hardened image may not ship pg_isready.
+          readinessProbe:
+            tcpSocket:
+              port: 5432
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: 5432
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: openshell-db-data

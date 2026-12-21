@@ -1,0 +1,18 @@
+# Binary build: deploy.sh runs `oc start-build opencode-sandbox --from-dir=app/opencode-sandbox`.
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: opencode-sandbox
+spec:
+  source:
+    type: Binary
+    binary: {}
+  strategy:
+    type: Docker
+    dockerStrategy:
+      dockerfilePath: Containerfile
+  output:
+    to:
+      kind: ImageStreamTag
+      name: opencode-sandbox:latest
+  runPolicy: Serial

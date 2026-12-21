@@ -1,0 +1,165 @@
+# Realm "openshell-demo" for the OpenShell gateway and dashboard.
+#
+# Every ${NAME} below is a Keycloak operator placeholder (spec.placeholders), resolved from the
+# Secret openshell-demo-realm in this namespace. This is Keycloak syntax, not shell: nothing in
+# this repo runs envsubst. deploy.sh creates the Secret before applying this file and deletes the
+# KeycloakRealmImport once it reports Done=True (the import is create-only, see Architecture.md).
+# It never touches the existing "sso" realm.
+apiVersion: k8s.keycloak.org/v2alpha1
+kind: KeycloakRealmImport
+metadata:
+  name: openshell-demo
+spec:
+  keycloakCRName: keycloak
+  placeholders:
+    API_AUDIENCE:
+      secret: {name: openshell-demo-realm, key: API_AUDIENCE}
+    DASHBOARD_CLIENT_ID:
+      secret: {name: openshell-demo-realm, key: DASHBOARD_CLIENT_ID}
+    DASHBOARD_CLIENT_SECRET:
+      secret: {name: openshell-demo-realm, key: DASHBOARD_CLIENT_SECRET}
+    DASHBOARD_CALLBACK:
+      secret: {name: openshell-demo-realm, key: DASHBOARD_CALLBACK}
+    DASHBOARD_ORIGIN:
+      secret: {name: openshell-demo-realm, key: DASHBOARD_ORIGIN}
+    CLI_CLIENT_ID:
+      secret: {name: openshell-demo-realm, key: CLI_CLIENT_ID}
+    AUTOMATION_CLIENT_ID:
+      secret: {name: openshell-demo-realm, key: AUTOMATION_CLIENT_ID}
+    AUTOMATION_CLIENT_SECRET:
+      secret: {name: openshell-demo-realm, key: AUTOMATION_CLIENT_SECRET}
+    PRESENTER_PASSWORD:
+      secret: {name: openshell-demo-realm, key: PRESENTER_PASSWORD}
+  realm:
+    realm: openshell-demo
+    displayName: OpenShell demo
+    enabled: true
+    sslRequired: external
+    registrationAllowed: false
+    loginWithEmailAllowed: false
+    roles:
+      realm:
+        - name: openshell-admin
+          description: Full access to OpenShell sandboxes and policy
+        - name: openshell-user
+          description: Use OpenShell sandboxes
+    clients:
+      # Audience only: tokens for the gateway carry this audience, nobody logs in with it.
+      - clientId: "${API_AUDIENCE}"
+        name: OpenShell API
+        enabled: true
+        bearerOnly: true
+        publicClient: false
+        standardFlowEnabled: false
+        directAccessGrantsEnabled: false
+        serviceAccountsEnabled: false
+      # Dashboard: confidential, authorization code + PKCE S256 (oauth2-proxy).
+      - clientId: "${DASHBOARD_CLIENT_ID}"
+        name: OpenShell dashboard
+        enabled: true
+        publicClient: false
+        secret: "${DASHBOARD_CLIENT_SECRET}"
+        standardFlowEnabled: true
+        directAccessGrantsEnabled: false
+        serviceAccountsEnabled: false
+        redirectUris:
+          - "${DASHBOARD_CALLBACK}"
+        webOrigins:
+          - "${DASHBOARD_ORIGIN}"
+        attributes:
+          pkce.code.challenge.method: S256
+        protocolMappers:
+          - name: openshell-api-audience
+            protocol: openid-connect
+            protocolMapper: oidc-audience-mapper
+            config:
+              included.client.audience: "${API_AUDIENCE}"
+              id.token.claim: "false"
+              access.token.claim: "true"
+          - name: realm-roles
+            protocol: openid-connect
+            protocolMapper: oidc-usermodel-realm-role-mapper
+            config:
+              claim.name: realm_access.roles
+              multivalued: "true"
+              jsonType.label: String
+              id.token.claim: "false"
+              access.token.claim: "true"
+              userinfo.token.claim: "true"
+      # CLI: public, interactive login (not used by deploy.sh; kept for the presenter's laptop).
+      - clientId: "${CLI_CLIENT_ID}"
+        name: OpenShell CLI
+        enabled: true
+        publicClient: true
+        standardFlowEnabled: true
+        directAccessGrantsEnabled: false
+        serviceAccountsEnabled: false
+        redirectUris:
+          - "http://127.0.0.1:*"
+          - "http://localhost:*"
+        attributes:
+          pkce.code.challenge.method: S256
+        protocolMappers:
+          - name: openshell-api-audience
+            protocol: openid-connect
+            protocolMapper: oidc-audience-mapper
+            config:
+              included.client.audience: "${API_AUDIENCE}"
+              id.token.claim: "false"
+              access.token.claim: "true"
+          - name: realm-roles
+            protocol: openid-connect
+            protocolMapper: oidc-usermodel-realm-role-mapper
+            config:
+              claim.name: realm_access.roles
+              multivalued: "true"
+              jsonType.label: String
+              id.token.claim: "false"
+              access.token.claim: "true"
+              userinfo.token.claim: "true"
+      # Automation: client credentials, used by deploy.sh and verify. Service account has openshell-admin.
+      - clientId: "${AUTOMATION_CLIENT_ID}"
+        name: OpenShell automation
+        enabled: true
+        publicClient: false
+        secret: "${AUTOMATION_CLIENT_SECRET}"
+        standardFlowEnabled: false
+        directAccessGrantsEnabled: false
+        serviceAccountsEnabled: true
+        protocolMappers:
+          - name: openshell-api-audience
+            protocol: openid-connect
+            protocolMapper: oidc-audience-mapper
+            config:
+              included.client.audience: "${API_AUDIENCE}"
+              id.token.claim: "false"
+              access.token.claim: "true"
+          - name: realm-roles
+            protocol: openid-connect
+            protocolMapper: oidc-usermodel-realm-role-mapper
+            config:
+              claim.name: realm_access.roles
+              multivalued: "true"
+              jsonType.label: String
+              id.token.claim: "false"
+              access.token.claim: "true"
+              userinfo.token.claim: "true"
+    users:
+      - username: "service-account-${AUTOMATION_CLIENT_ID}"
+        enabled: true
+        serviceAccountClientId: "${AUTOMATION_CLIENT_ID}"
+        realmRoles:
+          - openshell-admin
+      # Presenter / recording identity. Password is generated by deploy.sh into the Secret.
+      - username: security-lead
+        enabled: true
+        emailVerified: true
+        firstName: Security
+        lastName: Lead
+        email: security-lead@example.com
+        credentials:
+          - type: password
+            value: "${PRESENTER_PASSWORD}"
+            temporary: false
+        realmRoles:
+          - openshell-admin
