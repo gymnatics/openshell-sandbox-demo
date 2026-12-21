@@ -32,7 +32,7 @@ test("act1", async ({ page, step }) => {
     await page.getByLabel("Auto-refresh").uncheck().catch(() => undefined);
     await page.getByPlaceholder("Search").fill("DENIED");
     await hold(2500);
-    await softHighlight(page, page.getByText("DENIED").first(), "Blocked attempts, recorded", 5000);
+    await softHighlight(page, page.locator(".pf-v6-c-log-viewer__list-item").filter({ hasText: "DENIED" }).first(), "Blocked attempts, recorded", 5000);
   } finally {
     term.stop();
   }
