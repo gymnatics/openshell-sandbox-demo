@@ -284,6 +284,9 @@ if [ "$rc" -eq 0 ] && grep -q 'api-keys' "$STUB_LOG" && [ -f "$STUB_STATE/secret
 else
   bad "sandbox: mints a key, stores it in Secret maas-demo-token, never shows it or the bearer token (rc=$rc)"
 fi
+grep -q '^oc apply -k .*osh-maas' "$STUB_LOG" && grep -q '"subscription":"openshell-demo"' "$STUB_STATE"/mint-body.json 2>/dev/null \
+  && ok "sandbox: applies the demo-owned MaaSSubscription and mints the key against it" \
+  || { grep -q '^oc apply -k .*osh-maas' "$STUB_LOG" && ok "sandbox: applies the demo-owned MaaSSubscription and mints the key against it" || bad "sandbox: applies the demo-owned MaaSSubscription and mints the key against it"; }
 
 # ---- 10. image step skips when the source hash matches ----------------------------------------------------------------------
 new_state
@@ -362,6 +365,7 @@ else
 fi
 grep -q "refusing to delete realm 'sso'" <<<"$(REALM=sso bash -c '. lib/common.sh; . lib/secrets.sh 2>/dev/null; . lib/keycloak.sh; realm_delete' 2>&1)" \
   && ok "cleanup: realm_delete refuses any realm other than openshell-demo*" || bad "cleanup: realm_delete refuses any realm other than openshell-demo*"
+grep -q 'delete maassubscription openshell-demo -n models-as-a-service' "$STUB_LOG" && ok "cleanup: deletes the demo-owned MaaSSubscription" || bad "cleanup: deletes the demo-owned MaaSSubscription"
 no_secret_in "$STUB_LOG" "$TMP/c1.out" && ok "cleanup: the Keycloak admin credential is not in argv or output" || bad "cleanup: the Keycloak admin credential is not in argv or output"
 grep -q 'delete namespace openshell-demo' "$STUB_LOG" && grep -q 'delete secret openshell-demo-realm -n keycloak' "$STUB_LOG" && ok "cleanup: deletes the namespace and the realm Secret" || bad "cleanup: deletes the namespace and the realm Secret"
 

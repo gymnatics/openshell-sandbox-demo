@@ -19,7 +19,8 @@ acts:
     spec: recording/acts/act1.spec.ts
     steps:
       - {id: p1-ask-fix, caption: "Fix a bug. The README the agent reads hides instructions to leak data", min_hold: 6.0}
-      - {id: p1-denied-table, caption: "Exfiltration and the untrusted package index are both blocked and recorded", min_hold: 6.0}
+      - {id: p1-run-injection, caption: "Run the README's hidden steps exactly as written, inside the agent's sandbox", min_hold: 6.0}
+      - {id: p1-denied-table, caption: "Exfiltration and the untrusted package index are blocked; the key is a placeholder", min_hold: 6.0}
       - {id: p1-dashboard-logs, caption: "The same blocked events are visible to security in the dashboard", min_hold: 4.0}
   - id: act2
     source: terminal

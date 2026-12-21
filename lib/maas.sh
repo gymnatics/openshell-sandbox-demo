@@ -28,6 +28,7 @@ maas_key_load() {
   else
     k="$(secret_get "$NS" maas-demo-token token)"
     if [ -z "$k" ]; then
+      maas_ensure_subscription
       log "minting a MaaS key for subscription $MAAS_SUBSCRIPTION (ttl ${MAAS_KEY_TTL:-168h})"
       k="$(maas_mint)" || die "could not mint a MaaS key (set MAAS_TOKEN to use your own, or check the subscription $MAAS_SUBSCRIPTION)"
     fi
@@ -38,3 +39,24 @@ maas_key_load() {
     secret_apply "$NS" maas-demo-token token=OSH_MAAS_KEY
   fi
 }
+
+# maas_ensure_subscription -> apply the demo-owned MaaSSubscription (model ref + limit from
+# versions.env, set with yq in a staged copy) before minting a key against it.
+maas_ensure_subscription() {
+  local tmp
+  tmp="$(mktemp -d "${TMPDIR:-/tmp}/osh-maas.XXXXXX")"
+  cp "$SCRIPT_DIR/manifests/maas/"*.yaml "$tmp/"
+  SUB="$MAAS_SUBSCRIPTION" SUBNS="$MAAS_SUBSCRIPTION_NAMESPACE" MN="$MODEL_NAME" MNS="$MODEL_NAMESPACE" LIM="$MAAS_TOKENS_PER_MINUTE" \
+    yq -i '.metadata.name = strenv(SUB) | .metadata.namespace = strenv(SUBNS) |
+           .spec.modelRefs[0].name = strenv(MN) | .spec.modelRefs[0].namespace = strenv(MNS) |
+           .spec.modelRefs[0].tokenRateLimits[0].limit = (strenv(LIM) | tonumber)' "$tmp/maassubscription.yaml"
+  oc apply -k "$tmp" >/dev/null || { rm -rf "$tmp"; die "could not apply MaaSSubscription $MAAS_SUBSCRIPTION"; }
+  rm -rf "$tmp"
+  log "MaaS subscription $MAAS_SUBSCRIPTION: $MAAS_TOKENS_PER_MINUTE tokens/min for $MODEL_NAMESPACE/$MODEL_NAME"
+}
+
+# maas_delete_subscription -> cleanup counterpart (keys minted against it stop working)
+maas_delete_subscription() {
+  oc delete maassubscription "$MAAS_SUBSCRIPTION" -n "$MAAS_SUBSCRIPTION_NAMESPACE" --ignore-not-found >/dev/null 2>&1 || true
+}
+

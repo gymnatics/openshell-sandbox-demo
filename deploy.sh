@@ -330,6 +330,8 @@ cmd_render() {
   kustomize build "$PREREQ_DIR"
   printf -- '---\n'
   kustomize build "$STAGE/manifests/keycloak-realm"
+  printf -- '---\n'
+  kustomize build "$SCRIPT_DIR/manifests/maas"
   helm_render_charts
 }
 
@@ -348,7 +350,7 @@ cmd_status() {
 
 cmd_cleanup() {
   local sb sd root csv crd
-  if is_dry; then dry "cleanup: delete sandboxes/provider/profile, helm uninstall, oc delete -k overlays/default, delete namespace $NS, delete realm import CR + Secret + realm $REALM, remove local state"; return 0; fi
+  if is_dry; then dry "cleanup: delete sandboxes/provider/profile, helm uninstall, oc delete -k overlays/default, delete namespace $NS, delete MaaSSubscription $MAAS_SUBSCRIPTION, delete realm import CR + Secret + realm $REALM, remove local state"; return 0; fi
   require_cmd oc
   if cli_ensure 2>/dev/null && cli_load_secret 2>/dev/null; then
     for sb in "$SANDBOX_NAME" "$VERIFY_SANDBOX_NAME"; do
@@ -367,6 +369,7 @@ cmd_cleanup() {
   oc delete secret openshell-db-secret openshell-gateway-db openshell-credential-storage-kek openshell-dashboard-oidc \
     openshell-automation maas-demo-token -n "$NS" --ignore-not-found >/dev/null 2>&1 || true
   oc delete namespace "$NS" --ignore-not-found --wait=true --timeout=300s >/dev/null 2>&1 || warn "namespace $NS is still terminating"
+  maas_delete_subscription
   # Deleting the import CR does not delete the realm: remove the realm itself, imperatively.
   oc delete keycloakrealmimport "$REALM" -n "$KEYCLOAK_NS" --ignore-not-found >/dev/null 2>&1 || true
   if realm_exists; then realm_delete; fi
