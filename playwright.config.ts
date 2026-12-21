@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test';
 
-// Video is off by default. The recorder arrives with rhoai-demo-kit v0.2.0.
+// Video is off here: the rhoai-demo-kit recorder fixture records each act when DEMO_RECORD=1.
 export default defineConfig({
   testDir: './recording/acts',
   outputDir: './recording/out/raw',
