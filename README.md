@@ -35,7 +35,7 @@ The channel follows the OCP version: `stable` from 4.22.26 / 4.21.46 / 5.0.5, ot
 
 ```bash
 oc login ...                      # cluster-admin
-./deploy.sh deploy                # about 15 minutes: operator, PostgreSQL, realm, gateway, dashboard, CLI, image, sandbox
+./deploy.sh deploy                # about 4-5 minutes from scratch: operator, PostgreSQL, realm, gateway, dashboard, CLI, image, sandbox
 ./deploy.sh verify                # TSV rows, exit 1 on any FAIL; add --agent for the LLM-driven injection run (WARN only)
 ./deploy.sh status
 ./deploy.sh cleanup               # add --with-prereqs to remove the Agent Sandbox Operator too
@@ -66,6 +66,13 @@ scripts/deploy-external-demo.sh openshell-sandbox
 
 The toolkit pins this repo by tag and commit SHA (`lib/external-demos.conf`), runs the entrypoints from
 `demo.yaml`, and merges `toolkit-ops/demo-specs.conf` into its health checks.
+
+## Presenting
+
+- [`docs/talk-tracks.md`](docs/talk-tracks.md): 5, 15 and 45-minute tracks for security leaders. Each step has what to say, the command to show, the expected result and a fallback (a `deploy.sh verify` row id or the recorded act).
+- [`docs/run-sheet.html`](docs/run-sheet.html): single-page run sheet with checklists, step timers and fallbacks (open it in a browser). It lists where the presenter credentials live, never their values.
+
+Start the presenter terminal from the repo root with `bash --rcfile recording/term.rc` (adds `sbx` and `ask`), and run `scripts/reset-demo.sh` before each run.
 
 ## Record the video
 
