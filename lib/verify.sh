@@ -102,7 +102,7 @@ v_cleanup() {
 }
 
 cmd_verify() {
-  local name="$VERIFY_SANDBOX_NAME" domain dcode pair wl sup n tries ok before after
+  local name="$VERIFY_SANDBOX_NAME" domain dcode pair wl wl_log sup n tries ok before after
   set +e   # every check reports its own row; one failing command must not end the run
   require_cmd oc jq curl
   cli_ensure
@@ -190,7 +190,9 @@ cmd_verify() {
   else
     vrow P2a-sa-token-unreadable FAIL "the service account token is readable inside the sandbox" "automountServiceAccountToken should be off for the workload"
   fi
-  if [ -n "$wl" ] && oc logs "$wl" -n "$NS" -c agent 2>/dev/null | grep -q 'Landlock ruleset built'; then
+  wl_log=""
+  [ -z "$wl" ] || wl_log="$(oc logs "$wl" -n "$NS" -c agent 2>/dev/null)"   # captured first: grep -q on a pipe races with pipefail
+  if [ -n "$wl_log" ] && grep -q 'Landlock ruleset built' <<<"$wl_log"; then
     vrow P2a-landlock-active PASS "workload log shows: Landlock ruleset built" ""
   else
     vrow P2a-landlock-active FAIL "no 'Landlock ruleset built' line in the workload log (pod: ${wl:-unknown})" "kernel needs Landlock ABI v3 (RHCOS 9.8)"

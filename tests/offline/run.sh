@@ -56,12 +56,14 @@ EOF_FILES
 [ "$syntax_bad" -eq 0 ] && ok "bash -n on all .sh files" || bad "bash -n on all .sh files"
 
 kfail=0
-for d in $(find manifests -name kustomization.yaml -exec dirname {} \;); do
+kdirs="$(find manifests -name kustomization.yaml -exec dirname {} \;)"
+while IFS= read -r d; do
   kustomize build "$d" >/dev/null 2>&1 || { kfail=1; echo "  kustomize build failed: $d"; }
-done
+done <<<"$kdirs"
 [ "$kfail" -eq 0 ] && ok "kustomize build of every kustomization" || bad "kustomize build of every kustomization"
 
-if grep -rn '\${' manifests | grep -v '^manifests/keycloak-realm' | grep -q .; then
+dollar="$(grep -rn '\${' manifests | grep -v '^manifests/keycloak-realm' || true)"
+if [ -n "$dollar" ]; then
   bad "no \${...} placeholders outside manifests/keycloak-realm"
 else
   ok "no \${...} placeholders outside manifests/keycloak-realm"
@@ -79,8 +81,8 @@ done
 set -a; . ./versions.env; set +a
 hexbad=0
 for v in OPENSHELL_CLI_SHA256_DARWIN_ARM64 OPENSHELL_CLI_SHA256_LINUX_X86_64 OPENSHELL_CLI_SHA256_LINUX_AARCH64 OPENCODE_SHA256; do
-  eval "val=\${$v}"
-  printf '%s' "$val" | grep -Eq '^[0-9a-f]{64}$' || { hexbad=1; echo "  bad sha256: $v"; }
+  val="${!v}"
+  grep -Eq '^[0-9a-f]{64}$' <<<"$val" || { hexbad=1; echo "  bad sha256: $v"; }
 done
 [ "$hexbad" -eq 0 ] && ok "versions.env sha256 values are 64 hex chars" || bad "versions.env sha256 values are 64 hex chars"
 CF=app/opencode-sandbox/Containerfile
@@ -114,7 +116,8 @@ done
 # the pypi-approved policy is the base policy plus the pypi rule and nothing else
 diff <(yq -o=json -I=0 'del(.network_policies.pypi)' policies/pypi-approved.yaml) <(yq -o=json -I=0 '.' policies/base.yaml) >/dev/null 2>&1 \
   && ok "pypi-approved differs from base only by the pypi rule" || bad "pypi-approved differs from base only by the pypi rule"
-grep -rhE '[a-z0-9-]+\.apps\.[a-z0-9.-]+' policies providers | grep -qv 'apps\.example\.com' && bad "no cluster hosts in policies or provider profile" || ok "no cluster hosts in policies or provider profile"
+hosts="$(grep -rhE '[a-z0-9-]+\.apps\.[a-z0-9.-]+' policies providers | grep -v 'apps\.example\.com' || true)"
+[ -z "$hosts" ] && ok "no cluster hosts in policies or provider profile" || bad "no cluster hosts in policies or provider profile"
 [ "$(yq '.id' providers/rhoai-maas.yaml)" = "rhoai-maas" ] && [ "$(yq '.binaries | length' providers/rhoai-maas.yaml)" = "1" ] \
   && [ "$(yq '.binaries[0]' providers/rhoai-maas.yaml)" = "/usr/local/bin/opencode" ] && [ "$(yq '.credentials[0].auth_style' providers/rhoai-maas.yaml)" = "bearer" ] \
   && ok "provider profile binds the key to opencode only" || bad "provider profile binds the key to opencode only"
@@ -138,10 +141,10 @@ fi
 new_state
 DEMO_OFFLINE=true bash deploy.sh render >"$TMP/render.out" 2>"$TMP/render.err"; rc=$?
 deps="$(yq 'select(.kind=="Deployment") | .metadata.name' "$TMP/render.out" 2>/dev/null)"
-[ "$rc" -eq 0 ] && printf '%s\n' "$deps" | grep -qx 'openshell-db' && ok "render works offline and lists openshell-db" || bad "render works offline and lists openshell-db (rc=$rc)"
+[ "$rc" -eq 0 ] && grep -qx 'openshell-db' <<<"$deps" && ok "render works offline and lists openshell-db" || bad "render works offline and lists openshell-db (rc=$rc)"
 if grep -q 'WARN' "$TMP/render.err"; then
   ok "render degrades with a WARN when the chart registries are unreachable"
-elif printf '%s\n' "$deps" | grep -qx 'openshell' && printf '%s\n' "$deps" | grep -qx 'openshell-dashboard'; then
+elif grep -qx 'openshell' <<<"$deps" && grep -qx 'openshell-dashboard' <<<"$deps"; then
   ok "render lists openshell and openshell-dashboard from the charts"
 else
   bad "render lists the chart deployments or warns"
@@ -171,9 +174,11 @@ done <<EOF_V
 4.22.26-rc.1 stable
 EOF_V
 [ "$chan_bad" -eq 0 ] && ok "Agent Sandbox channel: stable from 4.22.26/4.21.46/5.0.5, else preview" || bad "Agent Sandbox channel: stable from 4.22.26/4.21.46/5.0.5, else preview"
-DEMO_OCP_VERSION=4.22.25 DEMO_OFFLINE=true bash deploy.sh render 2>/dev/null | yq 'select(.kind=="Subscription") | .spec.channel' | grep -qx 'preview-0.9' \
+ch="$(DEMO_OCP_VERSION=4.22.25 DEMO_OFFLINE=true bash deploy.sh render 2>/dev/null | yq 'select(.kind=="Subscription") | .spec.channel')"
+[ "$ch" = "preview-0.9" ] \
   && ok "render picks preview-0.9 on OCP 4.22.25" || bad "render picks preview-0.9 on OCP 4.22.25"
-DEMO_OCP_VERSION=4.22.26 DEMO_OFFLINE=true bash deploy.sh render 2>/dev/null | yq 'select(.kind=="Subscription") | .spec.channel' | grep -qx 'stable' \
+ch="$(DEMO_OCP_VERSION=4.22.26 DEMO_OFFLINE=true bash deploy.sh render 2>/dev/null | yq 'select(.kind=="Subscription") | .spec.channel')"
+[ "$ch" = "stable" ] \
   && ok "render picks stable on OCP 4.22.26" || bad "render picks stable on OCP 4.22.26"
 [ "$(yq '.spec | has("startingCSV")' manifests/prereqs/agent-sandbox-operator/subscription.yaml)" = "false" ] && ok "Subscription has no hardcoded startingCSV" || bad "Subscription has no hardcoded startingCSV"
 
@@ -248,7 +253,7 @@ new_state
 mk_secret keycloak openshell-demo-realm PRESENTER_PASSWORD "$FAKE_ADMIN"
 V="$(b64 "https://dashboard-openshell-demo.apps.example.com")" jq '.data.DASHBOARD_ORIGIN = env.V' "$STUB_STATE/secret-keycloak_openshell-demo-realm.json" > "$STUB_STATE/x.json" && mv "$STUB_STATE/x.json" "$STUB_STATE/secret-keycloak_openshell-demo-realm.json"
 envout="$(PATH="$STUBS:$PATH" bash -c 'source scripts/recording-env.sh 2>&1; echo "U=$RDK_LOGIN_USER P=$RDK_LOGIN_PASSWORD_ENV L=$RDK_LOGIN_URL"; [ -n "$OSH_PRESENTER_SECRET" ] && echo SET')"
-if printf '%s' "$envout" | grep -q 'U=security-lead P=OSH_PRESENTER_SECRET L=https://dashboard-' && printf '%s' "$envout" | grep -q '^SET$' && ! printf '%s' "$envout" | grep -qF "$FAKE_ADMIN"; then
+if grep -q 'U=security-lead P=OSH_PRESENTER_SECRET L=https://dashboard-' <<<"$envout" && grep -q '^SET$' <<<"$envout" && ! grep -qF "$FAKE_ADMIN" <<<"$envout"; then
   ok "scripts/recording-env.sh exports the login variables and never echoes the password"
 else
   bad "scripts/recording-env.sh exports the login variables and never echoes the password"
