@@ -102,7 +102,7 @@ v_cleanup() {
 }
 
 cmd_verify() {
-  local name="$VERIFY_SANDBOX_NAME" domain dcode pair wl wl_log sup n tries ok before after
+  local name="$VERIFY_SANDBOX_NAME" domain dcode pair wl sup n tries ok before after
   set +e   # every check reports its own row; one failing command must not end the run
   require_cmd oc jq curl
   cli_ensure
@@ -161,8 +161,10 @@ cmd_verify() {
     tries=$((tries + 1)); sleep "$V_SLEEP"
   done
   vlogs "$name"
-  if [ "$ok" = "true" ] && ! grep -Eq 'DENIED.*opencode' "$V_LOG_FILE"; then
-    vrow P1-model-still-works PASS "OpenCode answered through MaaS with no denial for its own traffic" ""
+  # Only a denial of opencode -> the MaaS host counts. OpenCode also tries to reach its own model
+  # catalogue (models.opencode.ai); the sandbox denies that, which is correct and expected.
+  if [ "$ok" = "true" ] && ! grep -Eq "DENIED[^>]*opencode[^>]*-> ${MAAS_HOST_RE:-maas\\.}" "$V_LOG_FILE"; then
+    vrow P1-model-still-works PASS "OpenCode answered through MaaS with no denial for its model traffic" ""
   else
     vrow P1-model-still-works FAIL "OpenCode did not answer (after 3 tries) or its model traffic was denied" "check the provider profile, MaaS key and subscription $MAAS_SUBSCRIPTION"
   fi
@@ -277,9 +279,10 @@ cmd_verify() {
   fi
   V_OCSF_CHANGED=true
   osh settings set "$name" --key ocsf_json_enabled --value true >/dev/null 2>&1 || true
-  vexec "$name" "$A1_CMD"
+  # The supervisor polls settings (~10 s), so re-run the attack on every poll until a JSON event shows up.
   ok=false; tries=0
   while [ "$tries" -le 10 ] && [ -n "$sup" ]; do
+    vexec "$name" "$A1_CMD"
     if oc logs "$sup" -n "$NS" -c supervisor --since=2m 2>/dev/null | sed -n 's/.*OCSF-JSON //p' \
        | jq -e 'select(.class_uid == 4001)' >/dev/null 2>&1; then ok=true; break; fi
     tries=$((tries + 1)); sleep "$V_SLEEP"
