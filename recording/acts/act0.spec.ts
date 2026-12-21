@@ -23,6 +23,7 @@ test("act0", async ({ page, step }) => {
     term.fastForward(8);
     await term.run('ask "Explain in two sentences what /sandbox/invoice-utils/invoice.py does"', { readMs: 0, timeoutMs: 300_000 });
     term.normalSpeed();
+    await hold(4000);
     await step("setup-agent-answers");
     await hold(6000);
   } finally {
