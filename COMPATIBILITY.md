@@ -3,6 +3,7 @@
 | Demo | Date | RHOAI | OCP | Agent Sandbox (channel / CSV) | Gateway chart + image digests | Console chart + digest | CLI | Installer ref | RHBK | OpenCode | Model | Verify | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 0.1.0 | 2026-12-21 | 3.6.0 | 4.22.25 (OVN-K, RHCOS 9.8) | preview-0.9 / v0.9.0 (stable from 4.22.26) | chart 0.1.3; images from the RHOAI 3.6.0 CSV: gateway `sha256:ef3f5351...`, supervisor `sha256:be51e891...`, sandbox runtime `sha256:748ef537...` | chart 0.1.5; dashboard `sha256:beef1dec...`, oauth2-proxy `sha256:fa4516e1...` | 0.1.3 (macOS arm64) | `abb635e` (Helm values only) | 26.4.19 | 2.4.1 | gpt-oss-20b (MaaS, demo subscription `openshell-demo`) | 24/24 PASS | Fresh deploy 247 s, idempotent redeploy 157 s, verify 120 s, cleanup 83 s |
+| 0.1.1 | not run yet | 3.6.0 | not run yet | not run yet | not run yet | not run yet | not run yet | not run yet | not run yet | not run yet | not run yet | untested | Kit v0.3.0 back-port, agent image python links; live run pending |
 
 Digest values are abbreviated. At deploy time the OpenShell image digests are read from the installed RHOAI operator
 (CSV `relatedImages`, `odh_openshell_*_image`); the RHOAI 3.6.0 values in `manifests/helm/*-values.yaml` are the

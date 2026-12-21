@@ -80,14 +80,23 @@ Needs `ttyd` and `ffmpeg` (see the kit README) and Playwright chromium.
 
 ```bash
 npm ci
-source scripts/recording-env.sh   # presenter login variables from the cluster Secret (password never shown)
-npx rdk login                      # headless login as security-lead, saves recording/.auth/state.json (gitignored)
-scripts/reset-demo.sh              # base policy, OCSF off
-DEMO_RECORD=1 npx playwright test  # records act0..act4 into recording/out/ (gitignored)
-npx rdk render                     # title and end cards, captions from storyboard.yaml -> mp4 + srt
+npm run record -- --env-script scripts/recording-env.sh --reset scripts/reset-demo.sh --reset-each --min 300 --max 480
+npm run runsheet                   # the storyboard as a table: caption, proof point, expect, fallback
 ```
 
-Delete `recording/.auth/` afterwards (it holds session cookies). Run `scripts/reset-demo.sh` after acts 3 and 4.
+`rdk record` sources the env script (presenter login variables from the cluster Secret, password never shown), logs in as
+security-lead (session in `recording/.auth/`, gitignored), resets the demo before every act, records act0..act4 and renders the
+mp4, srt and a contact sheet into `recording/out/` (gitignored). Add `--acts act1,act3` to redo single acts.
+
+How the video stays readable:
+
+- The kit's terminal keeps a strip at the bottom free for captions, so captions never cover what is being typed.
+- The OpenCode runs in act 0 and act 1 are fast-forwarded (`term.fastForward(8)` ... `term.normalSpeed()`) and the render shows a "sped up" badge.
+- Storyboard steps with `kind: explain` (a blue caption) say what the viewer sees: the agent's red tool errors are the model's own retries,
+  and only access outside policy is blocked. The wording is true for any take.
+- Every proof step carries `proof_point`, `expect` and a `fallback` (a `deploy.sh verify` row id), printed by `npm run runsheet`.
+
+Delete `recording/.auth/` afterwards (it holds session cookies). `--reset-each` restores the base policy before every act; run `scripts/reset-demo.sh` once more after the last act (it turns OCSF off again).
 
 ## Checks
 
