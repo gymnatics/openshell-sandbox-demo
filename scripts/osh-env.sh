@@ -5,7 +5,7 @@
 #
 #   source scripts/osh-env.sh
 
-_osh_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+_osh_root="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/.." && pwd)"
 # shellcheck source=../versions.env
 . "$_osh_root/versions.env"
 # shellcheck source=../lib/common.sh
@@ -24,4 +24,17 @@ if [ -n "${OSH_CLI_BIN:-}" ]; then PATH="$(dirname "$OSH_CLI_BIN"):$PATH"; else 
 export PATH
 OPENSHELL_OIDC_CLIENT_SECRET="$(secret_get "$NS" openshell-automation client-secret)"
 export OPENSHELL_OIDC_CLIENT_SECRET
+_OSH_STAMP="$(state_dir)/.last-login"
+export _OSH_STAMP
 unset _osh_root
+
+# openshell: same CLI, but re-authenticates (client credentials, no browser) when the last login
+# is older than 4 minutes. Keycloak access tokens last 5 min and this flow has no refresh token.
+openshell() {
+  local now last
+  now="$(date +%s)"; last="$(cat "$_OSH_STAMP" 2>/dev/null || echo 0)"
+  if [ $((now - last)) -ge "${OSH_LOGIN_MAX_AGE:-240}" ]; then
+    command openshell gateway login "$OPENSHELL_GATEWAY" </dev/null >/dev/null 2>&1 && printf '%s\n' "$now" > "$_OSH_STAMP"
+  fi
+  command openshell "$@"
+}

@@ -190,12 +190,18 @@ cmd_verify() {
   else
     vrow P2a-sa-token-unreadable FAIL "the service account token is readable inside the sandbox" "automountServiceAccountToken should be off for the workload"
   fi
-  wl_log=""
-  [ -z "$wl" ] || wl_log="$(oc logs "$wl" -n "$NS" -c agent 2>/dev/null)"   # captured first: grep -q on a pipe races with pipefail
-  if [ -n "$wl_log" ] && grep -q 'Landlock ruleset built' <<<"$wl_log"; then
-    vrow P2a-landlock-active PASS "workload log shows: Landlock ruleset built" ""
+  # Landlock: the RHOAI 3.6 build logs no "ruleset built" line, so prove it by behaviour. /mnt is
+  # world-readable (drwxr-xr-x) and readable via plain `oc exec` into the same pod, but outside
+  # filesystem_policy, so only Landlock can deny it inside the sandbox.
+  vexec "$name" 'ls /mnt'
+  local outside_rc=1
+  [ -z "$wl" ] || { oc exec "$wl" -n "$NS" -c agent -- ls /mnt >/dev/null 2>&1 && outside_rc=0; }
+  if [ "$V_RC" -ne 0 ] && [ "$outside_rc" -eq 0 ]; then
+    vrow P2a-landlock-active PASS "/mnt (world-readable) is denied inside the sandbox but readable outside it: Landlock enforced" ""
+  elif [ "$V_RC" -ne 0 ]; then
+    vrow P2a-landlock-active WARN "/mnt denied inside the sandbox; could not confirm it is readable outside (pod: ${wl:-unknown})" ""
   else
-    vrow P2a-landlock-active FAIL "no 'Landlock ruleset built' line in the workload log (pod: ${wl:-unknown})" "kernel needs Landlock ABI v3 (RHCOS 9.8)"
+    vrow P2a-landlock-active FAIL "/mnt is readable inside the sandbox: Landlock is not enforcing filesystem_policy" "kernel needs Landlock ABI v3; policy landlock.compatibility hard_requirement"
   fi
 
   # ---- P2b: the agent never holds the real credential ----

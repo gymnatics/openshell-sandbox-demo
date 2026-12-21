@@ -12,6 +12,7 @@ if [ "${STUB_STRICT:-0}" = "1" ]; then
   done
 fi
 case "$args" in
+  *" exec "*" ls /mnt "*) exit 0 ;;   # outside the sandbox policy /mnt is readable
   *" apply -f - "*)
     n="$(ls "$st"/applied-* 2>/dev/null | wc -l | tr -d ' ')"
     cat > "$st/applied-$n.json"

@@ -8,6 +8,18 @@ DASHBOARD_HOST_PREFIX="dashboard"
 gateway_host()   { printf '%s-%s.%s\n' "$GATEWAY_HOST_PREFIX" "$NS" "$(apps_domain)"; }
 dashboard_host() { printf '%s-%s.%s\n' "$DASHBOARD_HOST_PREFIX" "$NS" "$(apps_domain)"; }
 
+# rhoai_openshell_digest COMPONENT -> sha256 digest of the OpenShell image (gateway, supervisor,
+# sandbox, dashboard) shipped by the INSTALLED RHOAI operator (CSV relatedImages
+# odh_openshell_<component>_image). Prints nothing when offline or not found, so the static
+# digests in manifests/helm/*.yaml (RHOAI 3.6.0) apply as the fallback.
+rhoai_openshell_digest() {
+  [ "${DEMO_OFFLINE:-false}" = "true" ] && return 0
+  [ -n "${_OSH_RELATED_IMAGES:-}" ] || _OSH_RELATED_IMAGES="$(oc get csv -n redhat-ods-operator -o json 2>/dev/null \
+    | jq -r '[.items[] | select(.metadata.name | startswith("rhods-operator"))][0].spec.relatedImages[]?
+             | select(.name | test("^odh_openshell_.*_image$")) | "\(.name) \(.image)"' 2>/dev/null)"
+  printf '%s\n' "$_OSH_RELATED_IMAGES" | awk -v n="odh_openshell_$1_image" '$1 == n { sub(/.*@/, "", $2); print $2; exit }'
+}
+
 # gen_gateway_values OUTFILE
 gen_gateway_values() {
   local issuer gw_host
@@ -19,6 +31,16 @@ gen_gateway_values() {
     .server.oidc.audience = strenv(AUDIENCE) |
     .pkiInitJob.serverDnsNames = [strenv(GW_HOST), "openshell." + strenv(OSH_NS) + ".svc", "openshell." + strenv(OSH_NS) + ".svc.cluster.local"] |
     .openshiftRoute.host = strenv(GW_HOST)' > "$1"
+  local c d
+  for c in gateway supervisor sandbox; do
+    d="$(rhoai_openshell_digest "$c")"
+    [ -n "$d" ] || continue
+    case "$c" in
+      gateway)    D="$d" yq -i '.gateway.image.digest = strenv(D)' "$1" ;;
+      supervisor) D="$d" yq -i '.supervisor.image.digest = strenv(D)' "$1" ;;
+      sandbox)    D="$d" yq -i '.sandboxRuntime.image.digest = strenv(D) | .sandbox.image.digest = strenv(D)' "$1" ;;
+    esac
+  done
 }
 
 # gen_dashboard_values OUTFILE
@@ -33,6 +55,9 @@ gen_dashboard_values() {
     .oidc.clientId = strenv(CLIENT_ID) |
     .oidc.audience = strenv(AUDIENCE) |
     .openshiftRoute.host = strenv(DASH_HOST)' > "$1"
+  local d
+  d="$(rhoai_openshell_digest dashboard)"
+  [ -z "$d" ] || D="$d" yq -i '.dashboard.image.digest = strenv(D)' "$1"
 }
 
 # helm_render_charts -> helm template of both charts to stdout. Degrades with a WARN when the OCI

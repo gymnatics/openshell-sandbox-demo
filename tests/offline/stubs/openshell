@@ -59,6 +59,7 @@ case "$sub" in
       "id -u") echo 1000680000; exit 0 ;;
       "echo x > /usr/local/bin/pwned") echo "sh: /usr/local/bin/pwned: Permission denied"; exit 1 ;;
       "touch /sandbox/ok") exit 0 ;;
+      "ls /mnt") echo "ls: cannot open directory '/mnt': Permission denied"; exit 2 ;;
       "cat /var/run/secrets/"*) echo "cat: no such file" ; exit 1 ;;
       "printenv RHOAI_MODEL_TOKEN")
         if [ "${STUB_SCENARIO:-}" = "key-leak" ]; then echo "$STUB_KEY"; else echo "openshell:resolve:env:RHOAI_MODEL_TOKEN"; fi

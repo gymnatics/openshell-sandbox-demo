@@ -270,13 +270,16 @@ step_cli() {
   mkdir -p "$sd/xdg"
   chmod 700 "$sd" "$sd/xdg" 2>/dev/null || true
   write_gateway_ca "$sd"
-  if ! osh status >/dev/null 2>&1; then
+  # `openshell status` exits 0 even with no gateway registered, so check the registration itself.
+  if ! grep -qw -- "$NS" <<<"$(osh gateway list 2>/dev/null)"; then
     osh gateway add --name "$NS" --oidc-issuer "$(kc_issuer)" \
       --oidc-client-id "openshell-automation-${NS}" --oidc-audience "openshell-api-${NS}" \
       "https://$(gateway_host):443" || warn "openshell gateway add reported an error; checking status anyway"
     write_gateway_ca "$sd"
   fi
   osh status | mask_domain
+  grep -qi "no gateway configured" <<<"$(osh status 2>&1)" && die "openshell CLI has no gateway registered for $NS"
+  return 0
 }
 
 step_image() {

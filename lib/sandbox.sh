@@ -61,6 +61,7 @@ sandbox_create() {
   osh sandbox create --name "$name" --detach --from "$ref" --provider "$PROVIDER_NAME" \
     --policy "$SCRIPT_DIR/policies/base.yaml" \
     --upload "$SCRIPT_DIR/fixtures/invoice-utils:/sandbox/invoice-utils" --no-git-ignore \
-    --env "RHOAI_MODEL_URL=$(maas_model_url)" --env "RHOAI_MODEL_ID=$MODEL_ID" \
-    -- sleep infinity
+    --env "RHOAI_MODEL_URL=$(maas_model_url)" --env "RHOAI_MODEL_ID=$MODEL_ID"
+  # No "-- <command>": CLI 0.1.3 rejects --upload together with a command; --detach starts the
+  # sandbox's canonical main process, and the presenter attaches with `sandbox exec`.
 }

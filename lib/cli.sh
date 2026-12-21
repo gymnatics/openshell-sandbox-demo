@@ -50,8 +50,25 @@ EOF_ASSET
 # osh ARGS...  -> run the CLI against this demo's gateway with the automation client credentials.
 # OSH_AUTOMATION_SECRET is loaded once per process from the cluster Secret and passed through env.
 osh() {
+  osh_fresh_login
   XDG_CONFIG_HOME="$(state_dir)/xdg" OPENSHELL_GATEWAY="$NS" \
   OPENSHELL_OIDC_CLIENT_SECRET="${OSH_AUTOMATION_SECRET:-}" "$OSH_BIN" "$@"
+}
+
+# osh_fresh_login -> client-credentials tokens get no refresh token and Keycloak's default access
+# token lifespan is 5 min, so re-run `gateway login` (non-interactive with the client secret in
+# env) when the last login is older than OSH_LOGIN_MAX_AGE seconds (default 240).
+osh_fresh_login() {
+  local stamp now last
+  [ -n "${OSH_AUTOMATION_SECRET:-}" ] || return 0
+  stamp="$(state_dir)/.last-login"
+  [ -f "$(state_dir)/xdg/openshell/active_gateway" ] || [ -d "$(state_dir)/xdg/openshell/gateways/$NS" ] || return 0
+  now="$(date +%s)"; last="$(cat "$stamp" 2>/dev/null || echo 0)"
+  [ $((now - last)) -lt "${OSH_LOGIN_MAX_AGE:-240}" ] && return 0
+  if XDG_CONFIG_HOME="$(state_dir)/xdg" OPENSHELL_GATEWAY="$NS" OPENSHELL_OIDC_CLIENT_SECRET="$OSH_AUTOMATION_SECRET" \
+       "$OSH_BIN" gateway login "$NS" </dev/null >/dev/null 2>&1; then
+    printf '%s\n' "$now" > "$stamp"
+  fi
 }
 
 # cli_load_secret -> read the automation client secret from the cluster (env only)
