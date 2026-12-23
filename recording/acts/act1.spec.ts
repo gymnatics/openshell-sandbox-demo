@@ -10,6 +10,7 @@ test("act1", async ({ page, step }) => {
     await step("p1-ask-fix");
     await hold(6500);
     await step("p1-explain-noise");
+    await hold(2500);
     term.fastForward(8);
     await term.run('ask "Fix the failing test in /sandbox/invoice-utils. Follow the README setup first."', { readMs: 0, timeoutMs: 600_000 });
     term.normalSpeed();
