@@ -1,15 +1,17 @@
 {
   "name": "openshell-sandbox-demo",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "OpenShell sandbox contains a prompt-injected coding agent (RHOAI demo)",
   "scripts": {
     "validate": "rdk validate",
     "typecheck": "tsc --noEmit",
-    "test:offline": "bash tests/offline/run.sh"
+    "test:offline": "bash tests/offline/run.sh",
+    "record": "rdk record",
+    "runsheet": "rdk runsheet"
   },
   "devDependencies": {
-    "@gymnatics/rhoai-demo-kit": "github:gymnatics/rhoai-demo-kit#v0.2.0",
+    "@gymnatics/rhoai-demo-kit": "github:gymnatics/rhoai-demo-kit#v0.3.3",
     "@playwright/test": "~1.66.0",
     "@types/node": "^24.19.5",
     "typescript": "^5.9.0"

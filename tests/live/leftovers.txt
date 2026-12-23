@@ -1,0 +1,7 @@
+# Objects that cleanup must remove but that carry no app.kubernetes.io/part-of label, or live
+# outside the demo namespace. /demo-builder reliability.sh checks them after `deploy.sh cleanup`
+# and fails if any remain. Labelled objects are found by the label and need no row here.
+# Format, one per line:   KIND[/NAME] NAMESPACE|-   (NAME pins one object in a shared namespace)
+maassubscription/openshell-demo models-as-a-service
+keycloakrealmimport/openshell-demo keycloak
+secret/openshell-demo-realm keycloak

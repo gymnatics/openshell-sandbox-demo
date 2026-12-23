@@ -1,6 +1,6 @@
 schemaVersion: 1
 name: openshell-sandbox
-version: 0.1.0
+version: 0.1.1
 description: OpenShell sandbox contains a prompt-injected coding agent
 rhoai: {min: "3.6", max_tested: "3.6", tested: ["3.6"]}
 features:

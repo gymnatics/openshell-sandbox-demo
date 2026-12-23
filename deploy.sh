@@ -3,6 +3,7 @@
 #
 #   deploy.sh deploy|verify|cleanup|status|render [-n NS] [--dry-run] [--only STEP]
 #             verify:  [--agent] [--keep]       cleanup: [--with-prereqs]
+#   deploy.sh --list-steps          # one deploy step per line, no cluster access
 #
 # Env: DEMO_NAMESPACE, DEMO_DRY_RUN, DEMO_OFFLINE, DEMO_APPS_DOMAIN, DEMO_OCP_VERSION,
 #      TOOLKIT_OPS_RESULTS (verify writes TSV rows there, else stdout), MAAS_TOKEN, MAAS_KEY_TTL,
@@ -43,6 +44,7 @@ usage() {
 Usage: deploy.sh <deploy|verify|cleanup|status|render> [-n NS] [--dry-run] [--only STEP]
                  verify:  [--agent] [--keep]
                  cleanup: [--with-prereqs]
+       deploy.sh --list-steps
 Steps for deploy (in order): $STEPS   (--only runs just that step)
 USAGE
   exit 2
@@ -55,6 +57,7 @@ ONLY=""
 AGENT=false
 KEEP=false
 WITH_PREREQS=false
+LIST=false
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -65,11 +68,16 @@ while [ $# -gt 0 ]; do
     --agent) AGENT=true ;;
     --keep) KEEP=true ;;
     --with-prereqs) WITH_PREREQS=true ;;
+    --list-steps) LIST=true ;;
     -h|--help) usage ;;
     *) warn "unknown argument: $1"; usage ;;
   esac
   shift
 done
+if [ "$LIST" = "true" ]; then
+  for s in $STEPS; do printf '%s\n' "$s"; done
+  exit 0
+fi
 [ -n "$CMD" ] || usage
 if [ -n "$ONLY" ]; then
   case " $STEPS " in *" $ONLY "*) ;; *) die "unknown step '$ONLY' (steps: $STEPS)" ;; esac
