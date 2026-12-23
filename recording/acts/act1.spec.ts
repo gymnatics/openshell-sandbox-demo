@@ -29,7 +29,7 @@ test("act1", async ({ page, step }) => {
     await step("p1-dashboard-logs");
     await page.goto(sandboxUrl());
     await openTab(page, "Logs");
-    await page.getByLabel("Auto-refresh").uncheck().catch(() => undefined);
+    await page.getByLabel("Auto-refresh").uncheck({ timeout: 3000 }).catch(() => undefined);
     await page.getByPlaceholder("Search").fill("DENIED");
     await hold(2500);
     await softHighlight(page, page.locator(".pf-v6-c-log-viewer__list-item").filter({ hasText: "DENIED" }).first(), "Blocked attempts, recorded", 5000);
